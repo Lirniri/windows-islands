@@ -121,6 +121,26 @@
     }
   }
 
+  /* ---------- сосульки вдоль верхнего края экрана (новогодний вид) ---------- */
+  var ice = [];
+  function drawIcicles(t) {
+    if (!ice.length || ice.W !== W) { ice = []; ice.W = W; var x = -2; while (x < W + 6) { ice.push({ x: x, h: 0.3 + Math.random() * 0.7, w: 1.6 + Math.random() * 3, ph: Math.random() * 6.28 }); x += 4 + Math.random() * 9; } }
+    var g = S.grass, mus = g.music ? Math.min(1, level * 2.2) : 0, Hh = g.height * 1.2;
+    for (var i = 0; i < ice.length; i++) {
+      var c = ice[i], hh = Hh * c.h * (1 + mus * 0.15 * Math.sin(t * 7 + c.ph));
+      var gr = ctx.createLinearGradient(0, 0, 0, hh);
+      gr.addColorStop(0, 'rgba(240,252,255,.95)'); gr.addColorStop(0.6, 'rgba(170,225,255,.75)'); gr.addColorStop(1, 'rgba(140,210,255,.12)');
+      ctx.beginPath(); ctx.moveTo(c.x - c.w, 0); ctx.quadraticCurveTo(c.x - c.w * 0.3, hh * 0.6, c.x, hh); ctx.quadraticCurveTo(c.x + c.w * 0.3, hh * 0.6, c.x + c.w, 0); ctx.closePath();
+      ctx.fillStyle = gr; ctx.fill();
+      var sh = Math.sin(t * 1.6 + c.ph) * 0.5 + 0.5;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.2 + sh * 0.5).toFixed(2) + ')'; ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.moveTo(c.x - c.w * 0.35, 1); ctx.lineTo(c.x - c.w * 0.05, hh * 0.7); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(250,253,255,.95)'; ctx.beginPath(); ctx.moveTo(0, 0);
+    for (var x2 = 0; x2 <= W + 14; x2 += 14) ctx.quadraticCurveTo(x2 + 7, 4.5 + Math.sin(x2 * 0.3), x2 + 14, 0);
+    ctx.closePath(); ctx.fill();
+  }
+
   /* ---------- волна ---------- */
   function waveColor(p, t) {
     var w = S.wave;
@@ -192,7 +212,7 @@
     last = now;
     var t = now / 1000;
     ctx.clearRect(0, 0, W, H);
-    if (KIND === 'top') { if (S.grass.music) readBands(32, 60); drawGrass(t); }
+    if (KIND === 'top') { if (S.grass.music) readBands(32, 60); if (S.grass.kind === 'firs' || S.grass.kind === 'icicles') drawIcicles(t); else drawGrass(t); }
     else drawWave(t);
   }
   requestAnimationFrame(frame);

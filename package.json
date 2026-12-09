@@ -1,6 +1,6 @@
 {
   "name": "dynamic-island-pc",
-  "version": "1.0.24",
+  "version": "1.0.27",
   "description": "Остров для рабочего стола Windows",
   "main": "main.js",
   "scripts": {
@@ -36,6 +36,7 @@
       "notif.ps1",
       "toastact.ps1",
       "gamestats.ps1",
+      "watch.ps1",
       "assets/**/*",
       "!README.md",
       "!*.log",
@@ -73,7 +74,10 @@
       "publisherDisplayName": "corzyyy",
       "displayName": "Island Bar",
       "applicationId": "DynamicIslandforPC",
-      "languages": ["ru-RU"]
+      "languages": [
+        "ru-RU"
+      ],
+      "addAutoLaunchExtension": true
     }
   }
 }

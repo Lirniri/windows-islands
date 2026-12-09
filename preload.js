@@ -1,11 +1,34 @@
-const { contextBridge, ipcRenderer, webFrame } = require('electron');
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 
 // Периодическая уборка памяти: сбрасываем кэш картинок движка (обложки, фон блюра) — они
 // всё равно подгрузятся заново, если понадобятся.
 ipcRenderer.on('mem-trim', () => { try { webFrame.clearCache(); } catch (e) {} });
 
+// Пути перетащенных на остров файлов: берём прямо здесь (в preload File доступен без ограничений contextBridge)
+let lastDrop = { at: 0, paths: [] };
+window.addEventListener('drop', (e) => {
+  try { lastDrop = { at: Date.now(), paths: Array.from((e.dataTransfer && e.dataTransfer.files) || []).map((f) => webUtils.getPathForFile(f)).filter(Boolean) }; } catch (err) {}
+}, true);
+
 contextBridge.exposeInMainWorld('api', {
+  dropPaths: () => (Date.now() - lastDrop.at < 3000 ? lastDrop.paths.slice() : []),
   hover: (over) => ipcRenderer.send('hover', !!over),
+  // быстрая панель (калькулятор, валюты, перевод), микрофон, полка для файлов
+  onQuick: (cb) => ipcRenderer.on('quick', (_e, d) => cb(d)),
+  quickState: (on) => ipcRenderer.send('quick-state', !!on),
+  quickCopy: (t) => ipcRenderer.send('quick-copy', String(t || '')),
+  fxRates: () => ipcRenderer.invoke('fx-rates'),
+  translate: (t, to) => ipcRenderer.invoke('translate', t, to),
+  micToggle: () => ipcRenderer.send('mic-toggle'),
+  onGameBreak: (cb) => ipcRenderer.on('game-break', (_e, d) => cb(d)),
+  filePath: (f) => { try { return webUtils.getPathForFile(f) || ''; } catch (e) { return (f && f.path) || ''; } },
+  shelfGet: () => ipcRenderer.invoke('shelf-get'),
+  shelfAdd: (paths) => ipcRenderer.invoke('shelf-add', paths),
+  shelfRemove: (p) => ipcRenderer.invoke('shelf-remove', p),
+  shelfClear: () => ipcRenderer.invoke('shelf-clear'),
+  shelfDrag: (p) => ipcRenderer.send('shelf-drag', p),
+  shelfOpen: (p) => ipcRenderer.send('shelf-open', p),
+  shelfShow: (p) => ipcRenderer.send('shelf-show', p),
   islandRect: (r) => ipcRenderer.send('island-rect', r),
   onClip: (cb) => ipcRenderer.on('clip', (_e, d) => cb(d)),
   clipList: () => ipcRenderer.invoke('clip-list'),
@@ -45,7 +68,11 @@ contextBridge.exposeInMainWorld('api', {
   openReview: () => ipcRenderer.send('open-review'),
   openTg: () => ipcRenderer.send('open-tg'),
   daySummary: () => ipcRenderer.invoke('day-summary'),
-  mediaFocus: (id) => ipcRenderer.invoke('media-focus', String(id || '')),
+  mediaFocus: (id, title) => ipcRenderer.invoke('media-focus', String(id || ''), String(title || '')),
+  bindsGet: () => ipcRenderer.invoke('binds-get'),
+  bindsSet: (b) => ipcRenderer.invoke('binds-set', b),
+  bindsPause: (on) => ipcRenderer.send('binds-pause', !!on),
+  onHotkey: (cb) => ipcRenderer.on('hotkey', (_e, k) => cb(String(k || ''))),
   focusWin: () => ipcRenderer.send('focus-window'),
   designLoad: () => ipcRenderer.invoke('design-load'),
   designSave: (d) => ipcRenderer.invoke('design-save', d),
@@ -82,6 +109,8 @@ contextBridge.exposeInMainWorld('api', {
   fxSet: (d) => ipcRenderer.invoke('fx-set', d || {}),
   gameSet: (patch) => ipcRenderer.invoke('game-set', patch || {}),
   onGame: (cb) => ipcRenderer.on('game', (_e, d) => cb(d)),
+  onKeys: (cb) => ipcRenderer.on('keys', (_e, d) => cb(d)),
+  onEv: (cb) => ipcRenderer.on('ev', (_e, d) => cb(d)),
   autostartGet: () => ipcRenderer.invoke('autostart-get'),
   autostartSet: (on) => ipcRenderer.invoke('autostart-set', !!on),
   hide: () => ipcRenderer.send('hide'),
@@ -91,6 +120,7 @@ contextBridge.exposeInMainWorld('api', {
   langSet: (l) => ipcRenderer.invoke('lang-set', String(l || 'ru')),
   onLicRevoked: (cb) => ipcRenderer.on('lic-revoked', () => cb()),
   onVis: (cb) => ipcRenderer.on('vis', (_e, d) => cb(d)),
+  onPeekCharge: (cb) => ipcRenderer.on('peek-charge', (_e, d) => cb(d)),
   onMedia: (cb) => ipcRenderer.on('media', (_e, data) => cb(data)),
   on: (channel, cb) => {
     if (channel === 'toggle' || channel === 'timer' || channel === 'focus') {

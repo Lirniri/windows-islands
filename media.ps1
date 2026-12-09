@@ -89,6 +89,28 @@ public class FgWin {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder sb, int max);
 }
 "@
+# Caps Lock и язык ввода — для мини-анимации на острове при переключении.
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class IslKeys {
+  [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
+  [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
+}
+"@
+$keysSent = ''
+function Check-Keys {
+  $caps = ([IslKeys]::GetKeyState(0x14) -band 1) -ne 0
+  $h = [FgWin]::GetForegroundWindow()
+  $kpid = [uint32]0
+  $tid = [FgWin]::GetWindowThreadProcessId($h, [ref]$kpid)
+  $lid = [int]([IslKeys]::GetKeyboardLayout($tid).ToInt64() -band 0xFFFF)
+  $lang = ''
+  if ($lid -ne 0) { try { $lang = ([System.Globalization.CultureInfo]::GetCultureInfo($lid)).TwoLetterISOLanguageName.ToUpper() } catch { } }
+  $lang = ($lang -replace '[^A-Z]', '')
+  $msg = '{"kind":"keys","caps":' + $(if ($caps) { 'true' } else { 'false' }) + ',"lang":"' + $lang + '","w":' + $h.ToInt64() + '}'
+  if ($msg -ne $script:keysSent) { [Console]::WriteLine($msg); $script:keysSent = $msg }
+}
 $fgHwnd = [IntPtr]::Zero
 $fgProc = ''
 $fgPath = ''
@@ -308,6 +330,7 @@ while ($true) {
     if ($em -ne $lastErr) { Log ('loop ERROR: ' + $em); $lastErr = $em }
   }
   try { Check-Foreground } catch { }
+  try { Check-Keys } catch { }
   # Раз в ~10 c: если остров закрылся/упал — выходим сами (не висим в памяти); и чистим свою память.
   $memTick++
   if ($memTick % 17 -eq 0) {

@@ -33,7 +33,7 @@
   #island[data-mode="notif"] { width: 400px; height: var(--nth, 100px); border-radius: 30px; }
   #island[data-mode="full"][data-tab="design"] { height: 528px; }
   #p-design { gap: 7px; overflow-y: auto; padding-right: 8px; margin-right: -8px; }
-  #island[data-mode="full"][data-tab="home"] { height: 352px; }
+  #island[data-mode="full"][data-tab="home"] { height: calc(352px + var(--hx, 0px)); }
   #island[data-mode="full"][data-tab="notes"] { height: 312px; }
   #island[data-mode="full"][data-tab="day"] { height: 384px; }
   #island[data-mode="full"][data-tab="custom"] { height: 528px; }
@@ -57,6 +57,80 @@
   .dlsz { font-size: 11px; opacity: .7; margin-left: 2px; }
   /* Эффекты внутри острова: трава по верхнему краю и волна под музыку внизу — под контентом острова */
   #fxc { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; display: block; }
+  /* ---------- Небо: солнце днём и луна ночью медленно идут по острову слева направо ---------- */
+  #sky { position: absolute; left: 0; top: 0; width: 100%; height: 34px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .5s; }
+  #island[data-sky="on"][data-mode="idle"]:not([data-dock]) #sky, #island[data-sky="on"][data-mode="multi"]:not([data-dock]):not(.lyrwrap) #sky { opacity: 1; }
+  /* У стены (высокая полоска) солнце идёт сверху вниз по дуге, выгибаясь к центру экрана */
+  #island[data-sky="on"][data-dock][data-mode="idle"] #sky, #island[data-sky="on"][data-dock][data-mode="multi"] #sky, #island[data-sky="on"][data-dock][data-mode="pop"] #sky { opacity: 1; }
+  #island[data-dock] #sky { height: 100%; }
+  #island[data-dock="left"] #sky i { left: var(--vxl, 14px); top: var(--vy, 50%); }
+  #island[data-dock="right"] #sky i { left: var(--vxr, 28px); top: var(--vy, 50%); }
+  #island[data-dock] #sky b:nth-of-type(1) { left: 30% !important; top: 12% !important; } #island[data-dock] #sky b:nth-of-type(2) { left: 70% !important; top: 34% !important; }
+  #island[data-dock] #sky b:nth-of-type(3) { left: 35% !important; top: 66% !important; } #island[data-dock] #sky b:nth-of-type(4) { left: 68% !important; top: 88% !important; }
+  /* ---------- Погода на острове: снег, дождь, гроза, облака, туман, ветер ---------- */
+  #wxl { position: absolute; left: 0; top: 0; width: 100%; height: 34px; z-index: 1; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .8s; --fall: 46px; }
+  #island[data-dock] #wxl { height: 100%; --fall: 214px; }
+  #island[data-wx="on"][data-mode="idle"]:not([data-dock]) #wxl, #island[data-wx="on"][data-mode="multi"]:not([data-dock]):not(.lyrwrap) #wxl,
+  #island[data-wx="on"][data-dock][data-mode="idle"] #wxl, #island[data-wx="on"][data-dock][data-mode="multi"] #wxl, #island[data-wx="on"][data-dock][data-mode="pop"] #wxl { opacity: 1; }
+  #wxl i, #wxl b, #wxl s, #wxl u { position: absolute; display: none; }
+  #wxl i { left: var(--x); top: -8px; animation: wxFall var(--d) linear var(--dl) infinite; }
+  @keyframes wxFall { 0% { transform: translate(0, 0) rotate(var(--r, 0deg)); } 100% { transform: translate(var(--dx), var(--fall)) rotate(var(--r, 0deg)); } }
+  #wxl.snow i { display: block; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: .75; --d: calc(var(--sp) * 2.6s); --dx: var(--drift); }
+  #wxl.rain i, #wxl.storm i { display: block; width: 1px; height: 7px; border-radius: 1px; background: linear-gradient(transparent, rgba(170,205,255,.85)); --d: calc(var(--sp) * .75s); --dx: calc(var(--drift) * .25); --r: 10deg; }
+  #wxl.snow:not(.heavy) i:nth-child(even), #wxl.rain:not(.heavy) i:nth-child(3n) { display: none; }
+  #wxl.windy i { --dx: calc(var(--drift) + 26px); --r: 32deg; }
+  #wxl.windy.snow i { --r: 0deg; }
+  #wxl.cloud b { display: block; left: 0; top: var(--y); width: var(--w); height: 13px; border-radius: 50%; background: radial-gradient(closest-side, rgba(200,210,230,.34), transparent);
+    animation: wxCloud var(--d) linear var(--dl) infinite; }
+  #island[data-dock] #wxl.cloud b { width: 34px; height: 22px; }
+  @keyframes wxCloud { 0% { transform: translateX(-60px); } 100% { transform: translateX(260px); } }
+  #wxl.windy b { animation-duration: calc(var(--d) * .35); }
+  #wxl.windy s { display: block; left: 0; top: var(--y); width: 16px; height: 1px; border-radius: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: wxWind var(--d) linear var(--dl) infinite; }
+  @keyframes wxWind { 0% { transform: translateX(-30px); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateX(260px); opacity: 0; } }
+  #wxl.storm u { display: block; inset: 0; background: rgba(210,225,255,.5); opacity: 0; animation: wxFlash 7s linear infinite; }
+  @keyframes wxFlash { 0%, 90%, 94%, 100% { opacity: 0; } 91% { opacity: .55; } 92% { opacity: .05; } 93% { opacity: .4; } }
+  #wxl.fog::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(200,205,215,.12), rgba(200,205,215,.26)); }
+  #sky.dim i { opacity: .22 !important; } #sky.dim b { opacity: 0 !important; }
+  body[data-anim="fast"] #wxl i:nth-child(n+7) { display: none !important; }
+  #island.gone #wxl *, body.wxpause #wxl * { animation-play-state: paused !important; }
+  /* ---------- Живые события: полоска громкости/яркости/заряда во всплывашке ---------- */
+  #pbar { flex: none; width: 74px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--txt, #fff) 18%, transparent); overflow: hidden; }
+  #pbar i { display: block; height: 100%; width: var(--pb, 0%); border-radius: 3px; background: var(--pbc, var(--txt, #fff)); transition: width .18s ease-out; }
+  /* Скорость сети — фишка в строке острова */
+  #cn { color: var(--txt); } #cn b { font-weight: 700; opacity: .55; margin-right: 3px; }
+  /* Напоминание на главной: «Готово» / «+10 мин» */
+  .rmbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 12px; font-size: 12px; flex: none; background: color-mix(in srgb, #ffb340 20%, transparent); }
+  .rmbar[hidden] { display: none; }
+  .rmbar span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rmbar button { border: 0; cursor: pointer; border-radius: 9px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; background: color-mix(in srgb, var(--txt) 14%, transparent); color: var(--txt); }
+  .rmbar button.ok { background: #ffb340; color: #222; }
+  /* ---------- Мини-анимация: Caps Lock и смена языка ---------- */
+  #kfx { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 6px; pointer-events: none; opacity: 0;
+    background: var(--ibg, #000); color: var(--txt, #fff); font-weight: 800; font-size: 14px; letter-spacing: .04em; border-radius: inherit; }
+  #kfx .kic { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; font-size: 12px; background: color-mix(in srgb, currentColor 16%, transparent); }
+  #kfx.on { animation: kfxIn 1.25s cubic-bezier(.3,1.3,.5,1) both; }
+  #kfx.on span:last-child { animation: kfxTxt 1.25s cubic-bezier(.3,1.6,.5,1) both; }
+  #kfx.caps .kic { color: #ffcc33; } #kfx.lang .kic { color: #6fb8ff; }
+  #kfx::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; }
+  #kfx.on::after { animation: kfxRing .9s ease-out both; }
+  #kfx.caps::after { color: #ffcc33; } #kfx.lang::after { color: #6fb8ff; }
+  @keyframes kfxIn { 0% { opacity: 0; } 12% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes kfxTxt { 0% { transform: scale(.6) translateY(4px); } 22% { transform: scale(1.12); } 40%, 100% { transform: scale(1); } }
+  @keyframes kfxRing { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(9); } }
+  #island[data-dock] #kfx { flex-direction: column; gap: 4px; font-size: 12px; }
+  body[data-anim="fast"] #kfx.on, body[data-anim="fast"] #kfx.on span:last-child { animation-duration: .9s; }
+  body[data-anim="fast"] #kfx.on::after { animation: none; }
+  #sky i { position: absolute; left: var(--sx, 50%); top: var(--sy, 20px); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; opacity: 0; transition: left 60s linear, top 60s linear, opacity 1s, background 1s, box-shadow 1s; }
+  #sky .sun { background: radial-gradient(circle at 40% 40%, #fff6c8, #ffd23f 55%, #ff9f1c); box-shadow: 0 0 8px 3px rgba(255,200,60,.55), 0 0 22px 8px rgba(255,170,40,.22); }
+  #sky.low .sun { background: radial-gradient(circle at 40% 40%, #ffe2b0, #ff9a3c 55%, #ff5e3a); box-shadow: 0 0 8px 3px rgba(255,120,60,.55), 0 0 22px 8px rgba(255,90,60,.25); }
+  #sky .moon { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: transparent; box-shadow: inset -2.6px 1.4px 0 0 #e9eefc, 0 0 10px 1px rgba(190,205,255,.28); }
+  #sky.day .sun, #sky.night .moon { opacity: .85; }
+  #sky.low .sun { opacity: .7; }
+  #sky b { position: absolute; width: 1.5px; height: 1.5px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity 1.5s; animation: skyTw 3.2s ease-in-out infinite; }
+  #sky.night b { opacity: .55; }
+  @keyframes skyTw { 0%, 100% { transform: scale(1); } 50% { transform: scale(.4); } }
+  body[data-anim="fast"] #sky b { animation: none; }
+  #island.gone #sky b { animation-play-state: paused; }
   #fxc[hidden] { display: none; }
   /* Эффекты экрана */
   #p-fx { gap: 7px; overflow-y: auto; padding-right: 8px; margin-right: -8px; }
@@ -142,7 +216,7 @@
   #island[data-dock="right"].gone { transform: translateX(60px) scale(var(--iscale, 1)); }
   /* Свёрнутый вид у стены (и когда ничего не играет, и с музыкой) — узкая вертикальная полоска вплотную к краю. */
   #island[data-dock][data-mode="idle"], #island[data-dock][data-mode="multi"], #island[data-dock][data-mode="pop"] {
-    width: 42px !important; height: 200px; top: 36px;
+    width: 42px !important; height: 200px !important; top: 36px;
   }
   #island[data-dock="left"][data-mode="idle"], #island[data-dock="left"][data-mode="multi"], #island[data-dock="left"][data-mode="pop"] { border-radius: 0 18px 18px 0; }
   #island[data-dock="right"][data-mode="idle"], #island[data-dock="right"][data-mode="multi"], #island[data-dock="right"][data-mode="pop"] { border-radius: 18px 0 0 18px; }
@@ -297,6 +371,9 @@
   .eq { display: flex; align-items: center; gap: 2px; height: 16px; flex: none; }
   .eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--txt); animation: eq .9s ease-in-out infinite; transform: scaleY(.3); }
   .eq i:nth-child(2) { animation-delay: -.25s; }
+  /* оптимизация: эквалайзер стоит, когда музыка на паузе, и всё замирает, пока остров спрятан */
+  #island:not(.mplay) .eq i { animation-play-state: paused; }
+  #island.gone *, #island.gone { animation-play-state: paused !important; }
   .eq i:nth-child(3) { animation-delay: -.5s; }
   .eq i:nth-child(4) { animation-delay: -.7s; }
   @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
@@ -460,7 +537,7 @@
   .lyr .l1 { font-size: 15px; font-weight: 700; color: #fff; }
   .lyr.msg .l1 { font-size: 12px; font-weight: 500; color: rgba(255,255,255,.45); }
   /* остров растёт по высоте под длину строк текста (--lyrh ставит lyrFit) */
-  #island[data-mode="full"][data-tab="home"].haslyr { height: min(528px, calc(342px + var(--lyrh, 62px))); }
+  #island[data-mode="full"][data-tab="home"].haslyr { height: min(528px, calc(342px + var(--lyrh, 62px) + var(--hx, 0px))); }
   .ctl button { border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; transition: transform .12s, opacity .12s; opacity: .92; }
   .ctl button:hover { opacity: 1; transform: scale(1.1); }
   .ctl button:active { transform: scale(.92); }
@@ -554,8 +631,8 @@
   .rvbar .rvgo { background: #ffc83d; color: #222; }
   .rvbar .rvx { background: transparent; color: var(--txt); opacity: .6; padding: 5px 6px; }
   #island.rvshow .rvbar { display: flex; }
-  #island[data-mode="full"][data-tab="home"].rvshow { height: 390px; }
-  #island[data-mode="full"][data-tab="home"].rvshow.haslyr { height: min(528px, calc(380px + var(--lyrh, 62px))); }
+  #island[data-mode="full"][data-tab="home"].rvshow { height: calc(390px + var(--hx, 0px)); }
+  #island[data-mode="full"][data-tab="home"].rvshow.haslyr { height: min(528px, calc(380px + var(--lyrh, 62px) + var(--hx, 0px))); }
   .lkbox .nrow1 { margin: 0; }
   .tab.locked { opacity: .55; }
   .nic { display: inline-block; width: 14px; height: 14px; background: var(--txt); -webkit-mask: center / contain no-repeat; vertical-align: -2px; margin-right: 6px; flex: none; }
@@ -713,14 +790,162 @@
   .tc:hover { transform: scale(1.15); }
   .tc.sel { box-shadow: 0 0 0 2px #ffd24a; }
   [hidden] { display: none !important; }
+
+  /* ---- Плавность: переходы между вкладками; «Оптимизация» — без лишних анимаций ---- */
+  @keyframes paneInR { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+  @keyframes paneInL { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+  .pane.on.pin-r { animation: paneInR .3s cubic-bezier(.2,.8,.2,1) both; }
+  .pane.on.pin-l { animation: paneInL .3s cubic-bezier(.2,.8,.2,1) both; }
+  .tab { transition: background .25s, color .25s, opacity .25s, box-shadow .25s; }
+  body[data-anim="fast"] #island, body[data-anim="fast"] #island *, body[data-anim="fast"] #hint { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
+  body[data-anim="fast"] #island { transition: width .16s ease, height .16s ease, border-radius .16s ease !important; }
+  /* ---- Источник звука: клик по обложке или строке «артист · приложение» открывает приложение с музыкой ---- */
+  #cvl, #ma { cursor: pointer; }
+  #cvl { transition: transform .2s, box-shadow .2s; }
+  #cvl:hover { transform: scale(1.05); box-shadow: 0 0 0 2px color-mix(in srgb, var(--txt) 35%, transparent); }
+  #ma:hover { text-decoration: underline; text-underline-offset: 2px; }
+  /* ---- Горячие клавиши ---- */
+  .binds { display: flex; flex-direction: column; gap: 4px; }
+  .bindr { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .bindr > span { flex: 1; min-width: 0; opacity: .85; }
+  .bindr input { width: 128px; flex: none; text-align: center; border: 0; border-radius: 8px; padding: 5px 6px; font: 600 11.5px "Segoe UI", sans-serif; color: var(--txt); background: color-mix(in srgb, var(--txt) 10%, transparent); cursor: pointer; caret-color: transparent; outline: none; }
+  .bindr input:focus { background: color-mix(in srgb, #4dd2ff 28%, transparent); box-shadow: inset 0 0 0 1px #4dd2ff; }
+  .bindr input.off { opacity: .45; font-weight: 500; }
+  .bindr input.busy { box-shadow: inset 0 0 0 1px #ff6b6b; }
+  /* ---- Новогодние темы ---- */
+  #island[data-deco="ice"]:not(.fxclear):not([data-mode="game"]) {
+    background: var(--snowcap),
+      radial-gradient(120% 90% at 8% -20%, rgba(190,235,255,.4), transparent 55%),
+      radial-gradient(90% 80% at 105% 125%, rgba(90,180,255,.3), transparent 60%),
+      repeating-linear-gradient(118deg, rgba(255,255,255,.03) 0 1.5px, transparent 1.5px 11px),
+      linear-gradient(165deg, #1d5185, #0f2f55 55%, #0a2141) !important;
+    box-shadow: inset 0 0 0 1px rgba(200,240,255,.55), inset 0 -10px 22px rgba(120,200,255,.16), var(--ishadow, 0 8px 24px rgba(0,0,0,.35)) !important;
+  }
+  #island[data-deco="xmas"]:not(.fxclear):not([data-mode="game"]) {
+    background: var(--snowcap),
+      radial-gradient(circle, rgba(255,214,120,.28) 1px, transparent 1.7px) 0 0 / 22px 22px,
+      radial-gradient(110% 80% at 100% 120%, rgba(210,40,55,.32), transparent 60%),
+      linear-gradient(165deg, #1c5034, #0f2f20 60%, #0a2016) !important;
+    box-shadow: inset 0 0 0 1px rgba(255,214,120,.38), var(--ishadow, 0 8px 24px rgba(0,0,0,.35)) !important;
+  }
+  #island[data-deco="snow"]:not(.fxclear):not([data-mode="game"]) {
+    background: var(--snowcap),
+      radial-gradient(circle, rgba(255,255,255,.55) .8px, transparent 1.4px) 0 0 / 17px 19px,
+      radial-gradient(circle, rgba(255,255,255,.35) .6px, transparent 1.2px) 8px 9px / 23px 21px,
+      linear-gradient(170deg, #1a2a60, #0c1534 60%, #080f26) !important;
+    box-shadow: inset 0 0 0 1px rgba(220,230,255,.3), var(--ishadow, 0 8px 24px rgba(0,0,0,.35)) !important;
+  }
+  .dsb.deco { background-size: cover !important; }
+  #island { --snowcap: radial-gradient(circle at 50% -3px, rgba(255,255,255,.96) 6px, transparent 7px) 0 0 / 18px 8px repeat-x; }
+  .fxbig { width: 100%; justify-content: center !important; font-weight: 700; background: linear-gradient(135deg, color-mix(in srgb, #4dd2ff 30%, transparent), color-mix(in srgb, #34d27b 25%, transparent)) !important; }
+  /* «Язычок» у края экрана: пока курсор держишь у края, он заполняется, потом выезжает остров */
+  #peekh { position: absolute; z-index: 60; pointer-events: none; opacity: 0; border-radius: 99px; overflow: hidden;
+    background: rgba(12,12,14,.72); box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 2px 10px rgba(0,0,0,.35);
+    transform: scale(.4); transition: opacity .18s ease, transform .28s cubic-bezier(.3,1.5,.5,1); }
+  #peekh.on { opacity: 1; transform: scale(1); }
+  #peekh i { position: absolute; left: 0; top: 0; width: 0; height: 100%; border-radius: inherit;
+    background: linear-gradient(90deg, rgba(255,255,255,.75), #fff); box-shadow: 0 0 10px rgba(255,255,255,.85); }
+  #peekh.v i { width: 100%; height: 0; top: auto; bottom: 0; background: linear-gradient(0deg, rgba(255,255,255,.75), #fff); }
+  #peekh.go i { width: 100%; transition-property: width; transition-timing-function: cubic-bezier(.4,0,.6,1); }
+  #peekh.v.go i { height: 100%; transition-property: height; }
+  #peekh.pop { opacity: 0; transform: scale(1.8); transition: opacity .3s ease, transform .3s ease; }
+  /* выезд «подглядывающего» острова — пружинкой из-за края */
+  #island.peekin { transition: width .55s cubic-bezier(.3,1.35,.5,1), height .55s cubic-bezier(.3,1.35,.5,1), border-radius .55s cubic-bezier(.3,1.35,.5,1),
+    opacity .2s ease, transform .5s cubic-bezier(.25,1.45,.45,1); }
+
+  /* ---------- Свои PNG-иконки (нарисованы для острова, без сторонних лицензий): белые маски, цвет = currentColor ---------- */
+  .pic { display: inline-block; width: 15px; height: 15px; flex: none; background: currentColor; vertical-align: -3px;
+    -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; }
+  #pt .pic { margin-right: 6px; }
+  #kfx .kic .pic { width: 13px; height: 13px; vertical-align: -2px; }
+  /* чип «микрофон/камера»: красный — микрофон выключен, оранжевый — микрофон слушают, зелёный — камера включена */
+  #cm { gap: 5px; }
+  #cm .pic { width: 13px; height: 13px; }
+  #cm .mo { color: #ff4d4d; } #cm .pm { color: #ff9f0a; } #cm .pc { color: #34d27b; }
+  #cm .pm, #cm .pc { filter: drop-shadow(0 0 4px currentColor); }
+  /* кружок загрузки у часов: для Steam — заполняется по проценту */
+  .dlr.prog .fg { animation: none; stroke-dasharray: 47.12; stroke-dashoffset: var(--do, 47.12); transform: rotate(-90deg); transition: stroke-dashoffset .6s ease; }
+  /* кнопка микрофона в шапке */
+  #micBtn .pic { width: 14px; height: 14px; }
+  #micBtn.mute { color: #ff4d4d; }
+  /* строка «кто слушает микрофон / держит камеру» и полка файлов на главной */
+  .hstat { display: flex; align-items: center; gap: 7px; font-size: 11.5px; padding: 5px 10px; border-radius: 11px; flex: none;
+    background: color-mix(in srgb, var(--txt) 7%, transparent); white-space: nowrap; overflow: hidden; }
+  .hstat .pic { width: 13px; height: 13px; }
+  .hstat .pm { color: #ff9f0a; } .hstat .pc { color: #34d27b; } .hstat .mo { color: #ff4d4d; }
+  .hstat span.t { overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+  .shelf { flex: none; display: flex; flex-direction: column; gap: 5px; }
+  .shelf .shh { display: flex; align-items: center; gap: 6px; font-size: 11px; opacity: .65; }
+  .shelf .shh .pic { width: 12px; height: 12px; }
+  .shelf .shh button { margin-left: auto; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: .9; padding: 0; }
+  .shelf .shl { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: none; }
+  .shelf .shl::-webkit-scrollbar { display: none; }
+  .shf { flex: none; display: flex; align-items: center; gap: 6px; max-width: 150px; height: 30px; padding: 0 8px 0 6px; border-radius: 10px; cursor: grab; position: relative;
+    background: color-mix(in srgb, var(--txt) 9%, transparent); font-size: 11.5px; user-select: none; }
+  .shf:hover { background: color-mix(in srgb, var(--txt) 15%, transparent); }
+  .shf img, .shf .pic { width: 18px; height: 18px; flex: none; }
+  .shf span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shf.miss { opacity: .45; text-decoration: line-through; cursor: default; }
+  .shf .rm { position: absolute; top: -4px; right: -4px; width: 15px; height: 15px; border-radius: 50%; border: 0; padding: 0; font-size: 9px; line-height: 15px; cursor: pointer;
+    background: #444; color: #fff; opacity: 0; transition: opacity .15s; }
+  .shf:hover .rm { opacity: 1; }
+  /* «Положи на полку»: файл тащат над островом */
+  #island[data-mode="drop"] { width: 300px; height: 74px; border-radius: 28px; }
+  #island[data-mode="drop"] .dropl { opacity: 1; transition: opacity .2s .1s; }
+  .dropl { align-items: center; justify-content: center; gap: 10px; color: var(--txt); font-size: 13px; font-weight: 600; }
+  .dropl .pic { width: 26px; height: 26px; color: #6fb8ff; animation: dropBob 1s ease-in-out infinite; }
+  .dropl small { display: block; font-weight: 400; font-size: 11px; opacity: .6; margin-top: 2px; }
+  @keyframes dropBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+  /* быстрая панель: калькулятор / валюты / перевод */
+  #island[data-mode="qk"] { width: 380px; height: var(--qkh, 124px); border-radius: 26px; }
+  #island[data-mode="qk"] .qkl { opacity: 1; pointer-events: auto; transition: opacity .2s .12s; }
+  .qkl { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 16px 12px; color: var(--txt); }
+  .qkl [hidden] { display: none !important; }
+  .qkh { display: flex; align-items: center; gap: 7px; font-size: 11.5px; opacity: .7; flex: none; }
+  .qkh .pic { width: 14px; height: 14px; }
+  .qkh .x { margin-left: auto; }
+  #qkIn { flex: none; width: 100%; box-sizing: border-box; height: 32px; border: 0; outline: none; border-radius: 10px; padding: 0 11px; font: inherit; font-size: 14px;
+    color: var(--txt); background: color-mix(in srgb, var(--txt) 9%, transparent); }
+  #qkIn::placeholder { color: color-mix(in srgb, var(--txt) 38%, transparent); }
+  .qksrc { font-size: 11.5px; opacity: .55; max-height: 32px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; flex: none; word-break: break-word; }
+  .qkres { font-size: 18px; font-weight: 700; line-height: 1.3; word-break: break-word; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+  .qkres.sm { font-size: 13.5px; font-weight: 600; }
+  .qkres .sub { display: block; font-size: 12px; font-weight: 500; opacity: .6; }
+  .qkres.err { font-size: 12.5px; font-weight: 500; opacity: .75; }
+  .qkft { display: flex; align-items: center; gap: 8px; font-size: 11px; opacity: .6; flex: none; margin-top: auto; }
+  .qkft button { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 9px; padding: 4px 9px; font: inherit; font-size: 11px; cursor: pointer;
+    color: var(--txt); background: color-mix(in srgb, var(--txt) 12%, transparent); }
+  .qkft button .pic { width: 12px; height: 12px; }
+  .qkft button.acc { opacity: 1; padding: 5px 11px; font-size: 11.5px; font-weight: 600; color: #fff; background: #2f7dff; }
+  .qkft button.ok { color: #fff; background: #23a55a; }
+  .qkft:has(button.acc) { opacity: 1; } .qkft:has(button.acc) > span { opacity: .6; }
+  #island[data-mode="qk"] .qkres.sm { cursor: copy; }
+  .qkdots i { display: inline-block; width: 5px; height: 5px; margin: 0 2px; border-radius: 50%; background: currentColor; animation: qkd 1s infinite; }
+  .qkdots i:nth-child(2) { animation-delay: .15s; } .qkdots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes qkd { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  /* у стены: значки микрофона/камеры и загрузка под часами */
+  .dvind { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 9px; font-size: 10px; font-weight: 700; }
+  .dvind[hidden] { display: none; }
+  .dvind .pic { width: 13px; height: 13px; }
+  .dvind .mo { color: #ff4d4d; } .dvind .pm { color: #ff9f0a; filter: drop-shadow(0 0 3px #ff9f0a); } .dvind .pc { color: #34d27b; filter: drop-shadow(0 0 3px #34d27b); }
+  .dvind .dl { color: #6fb8ff; display: flex; flex-direction: column; align-items: center; gap: 3px; } .dvind .dlr { width: 20px; height: 20px; margin: 0; } .dvind .dlr svg { width: 20px; height: 20px; }
+  /* пинг в режиме игры */
+  #island[data-mode="game"].gping { width: 424px; }
+  #island.gping .game { gap: 9px; }
+  .game .gst b.pg { color: #34d27b; } .game .gst b.pm2 { color: #ffcc33; } .game .gst b.pb { color: #ff4d4d; }
+  .gmbrk .dseg button { padding-left: 9px; padding-right: 9px; }
 </style>
 </head>
 <body>
 <div id="hint"></div>
+<div id="peekh"><i></i></div>
 <div id="island" data-mode="idle" data-tab="home">
   <canvas id="fxc"></canvas>
+  <div id="wxl"></div>
+  <div id="kfx"><span class="kic"></span><span class="ktx"></span></div>
+  <div id="sky"><b style="left:14%;top:7px"></b><b style="left:31%;top:23px;animation-delay:-1.1s"></b><b style="left:70%;top:9px;animation-delay:-2.3s"></b><b style="left:86%;top:22px;animation-delay:-.6s"></b><i class="sun"></i><i class="moon"></i></div>
   <div class="layer idle"><span class="mono" id="ic">00:00</span><span class="dlr" id="dlr1" hidden><svg viewBox="0 0 20 20"><circle class="bg" cx="10" cy="10" r="7.5"/><circle class="fg" cx="10" cy="10" r="7.5"/><path class="ar" d="M10 6.3v6.2M7.4 10 10 12.6 12.6 10"/><path class="ok" d="M6.6 10.2l2.3 2.3 4.6-4.9"/></svg></span></div>
-  <div class="layer dockv"><div class="dvcv" id="dvCv" hidden></div><span class="mono" id="dvH">00</span><span class="mono" id="dvM">00</span><div class="dveq" id="dvEq" hidden><i></i><i></i><i></i></div></div>
+  <div class="layer dockv"><div class="dvcv" id="dvCv" hidden></div><span class="mono" id="dvH">00</span><span class="mono" id="dvM">00</span><div class="dveq" id="dvEq" hidden><i></i><i></i><i></i></div><div class="dvind" id="dvInd" hidden></div></div>
   <div class="layer multi">
     <div class="mm" id="mm"><div class="cv sm" id="cvs"></div><span class="mt" id="mc2">Музыка</span><span class="eq"><i></i><i></i><i></i><i></i></span></div>
     <div class="chip" id="cclk"><span class="mono" id="icm">00:00</span><span class="dlr" id="dlr2" hidden><svg viewBox="0 0 20 20"><circle class="bg" cx="10" cy="10" r="7.5"/><circle class="fg" cx="10" cy="10" r="7.5"/><path class="ar" d="M10 6.3v6.2M7.4 10 10 12.6 12.6 10"/><path class="ok" d="M6.6 10.2l2.3 2.3 4.6-4.9"/></svg></span><span class="mono dlsz" id="dlsz" hidden></span></div>
@@ -728,16 +953,28 @@
     <div class="chip warn" id="ct"><svg class="ci" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 8V4.6"/></svg><span class="mono" id="tc">25:00</span></div>
     <div class="chip" id="cs"><svg class="ci" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="9" r="5"/><path d="M8 9V6.2M6.2 1.8h3.6"/></svg><span class="mono" id="csv">00:00</span></div>
     <div class="chip" id="cr" style="color:var(--txt)"><svg class="ci" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5h9l-1.2-1.6V7a3.3 3.3 0 0 0-6.6 0v2.9zM6.6 13.4h2.8"/></svg><span class="mono" id="crv">30 мин</span></div>
+    <div class="chip" id="cn" hidden><span class="mono" id="cnv"></span></div>
+    <div class="chip" id="cm" hidden><span class="pic mo" data-pic="micoff" id="cmMo"></span><span class="pic pm" data-pic="mic" id="cmMic"></span><span class="pic pc" data-pic="cam" id="cmCam"></span></div>
     <div class="chip" id="cc" hidden><div class="cv sm" id="ccCv" hidden style="margin-right:6px"></div><span class="nic" id="ccIc"></span><span class="mono" id="ccv"></span></div>
     <div class="chip vio" id="cf"><svg class="ci" viewBox="0 0 16 16"><path fill="currentColor" d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/></svg><span class="mono" id="fcs">00:00</span></div>
   </div>
-  <div class="layer pop"><div class="cv sm" id="pcv" hidden></div><span id="pt"></span></div>
+  <div class="layer pop"><div class="cv sm" id="pcv" hidden></div><span id="pt"></span><span id="pbar" hidden><i></i></span></div>
+  <div class="layer dropl" id="dropl"><span class="pic" data-pic="shelf"></span><div><span id="dropT">Отпусти — положу на полку</span><small id="dropS">Потом перетащишь его отсюда куда нужно</small></div></div>
+  <div class="layer qkl" id="qkl">
+    <div class="qkh"><span class="pic" id="qkIc" data-pic="calc"></span><span id="qkTtl">Калькулятор и валюты</span><button class="x" id="qkX" title="Закрыть (Esc)">✕</button></div>
+    <input id="qkIn" type="text" spellcheck="false" autocomplete="off" placeholder="24*7 · 150 usd · 100 евро в руб">
+    <div class="qksrc" id="qkSrc" hidden></div>
+    <div class="qkres" id="qkRes"></div>
+    <div class="qkft"><span id="qkHint"></span><button id="qkCopy" hidden><span class="pic" data-pic="copy"></span><span id="qkCopyT">Копировать</span></button></div>
+  </div>
   <div class="layer game" id="gml">
     <span class="gfps na" id="gFpsBox"><b id="gFps">—</b><i>FPS</i></span>
     <span class="gsep"></span>
     <span class="gst"><i>CPU</i><b id="gCpu">0%</b></span>
     <span class="gst"><i>GPU</i><b id="gGpu">—</b></span>
     <span class="gst"><i>RAM</i><b id="gRam">0%</b></span>
+    <span class="gsep" id="gPingSep" hidden></span>
+    <span class="gst" id="gPingBox" hidden><i>PING</i><b id="gPing">—</b></span>
     <span class="gsep"></span>
     <span class="gtime"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 8.5V5.6M8 8.5l2 1.3"/></svg><b class="mono" id="gTime">0:00</b></span>
   </div>
@@ -762,12 +999,13 @@
         <button class="tab" data-tab="design" title="Дизайн"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8c-3.6 0-6.2 2.6-6.2 5.7 0 2.5 2 3.6 3.6 3.6h1c.7 0 1.1.6.8 1.2-.4.9.2 1.9 1.3 1.9 3.3 0 5.7-2.7 5.7-6 0-3.8-2.8-6.4-6.2-6.4z"/><circle cx="5" cy="6.2" r=".6" fill="currentColor"/><circle cx="8" cy="4.8" r=".6" fill="currentColor"/><circle cx="11" cy="6.2" r=".6" fill="currentColor"/></svg><span class="lbl">Дизайн</span></button>
         <button class="tab" data-tab="custom" id="tabCustom" title="Кастомизация"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7M2 8h4M2 12h7"/><circle cx="11.5" cy="4" r="1.6" fill="currentColor" stroke="none"/><circle cx="7.5" cy="8" r="1.6" fill="currentColor" stroke="none"/><circle cx="11.5" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><span class="lbl">Кастом</span></button>
       </div>
-      <div class="xs"><button class="x xshot" id="shot" title="Скриншот области (Win + Shift + S)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.5 1.5v9a1 1 0 0 0 1 1h9M1.5 4.5h9a1 1 0 0 1 1 1v9"/></svg></button><button class="x" id="hide" title="Скрыть остров (Ctrl+Alt+H)">–</button><button class="x" id="quit" title="Закрыть остров (Ctrl+Alt+Q)">✕</button></div>
+      <div class="xs"><button class="x" id="micBtn" hidden title="Микрофон: выключить / включить (Ctrl+Alt+M)"><span class="pic" data-pic="mic" id="micBtnIc"></span></button><button class="x xshot" id="shot" title="Скриншот области (Win + Shift + S)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.5 1.5v9a1 1 0 0 0 1 1h9M1.5 4.5h9a1 1 0 0 1 1 1v9"/></svg></button><button class="x" id="hide" title="Скрыть остров (Ctrl+Alt+H)">–</button><button class="x" id="quit" title="Закрыть остров (Ctrl+Alt+Q)">✕</button></div>
     </div>
 
     <!-- Главная: время, погода, музыка -->
     <div class="pane on" id="p-home">
       <div class="rvbar" id="rvbar"><span id="rvTxt">Нравится остров? Поставь ⭐⭐⭐⭐⭐ в Microsoft Store — это очень помогает!</span><button class="rvgo" id="rvGo">Оценить</button><button class="rvx" id="rvX" title="Позже">✕</button></div>
+      <div class="rmbar" id="rmbar" hidden><span id="rmTxt"></span><button class="ok" id="rmDone" data-en="✓ Done">✓ Готово</button><button id="rmSnz" data-en="+10 min">+10 мин</button></div>
       <div class="hrow" id="hwClock" data-widget="clock">
         <div><div class="big" id="bt">00:00</div><div class="date" id="bd"></div></div>
         <div class="wx">
@@ -805,6 +1043,11 @@
           </div>
           <div class="lyr" id="lyr" hidden><div class="l0" id="ly0"></div><div class="l1" id="ly1"></div><div class="l2" id="ly2"></div></div>
         </div>
+      </div>
+      <div class="hstat" id="hstat" hidden></div>
+      <div class="shelf" id="shelf" hidden>
+        <div class="shh"><span class="pic" data-pic="shelf"></span><span id="shTtl">Полка</span><button id="shClr">Очистить</button></div>
+        <div class="shl" id="shl"></div>
       </div>
       <div class="favpanel" id="favpanel" hidden>
         <div class="fphead"><button id="fpback" title="Назад">‹ Назад</button><span id="favHeaderLbl">♥ Любимые треки</span></div>
@@ -881,6 +1124,7 @@
           <button data-gs="neon"><span class="gprev neon">144 FPS</span><span id="gsNeon">Неон</span></button>
         </div>
       </div>
+      <div class="dsec gmbrk"><div class="drow" style="justify-content:space-between"><span class="dl" id="gmBrkLbl">Напоминать о перерыве</span><div class="dseg" id="gmBrk"><button data-gb="0">Нет</button><button data-gb="60">1 ч</button><button data-gb="90">1,5 ч</button><button data-gb="120">2 ч</button></div></div></div>
       <div class="gmnow" id="gmNow"></div>
       <div class="dsec"><span class="dl" id="gmTodayLbl">Сегодня в играх</span><div class="gmtoday" id="gmToday"></div></div>
       <div class="gmnote" id="gmNote">FPS — через RivaTuner (идёт с MSI Afterburner). В настройках игры выбери «Окно без рамки», иначе остров не виден поверх.</div>
@@ -906,9 +1150,6 @@
       </div>
       <div class="drow" style="justify-content:space-between"><span class="dl" id="homeInfoLbl">Блок на главной</span><div class="dseg" id="iseg"><button data-info="pc" title="Нагрузка процессора и памяти">ПК</button><button data-info="rem" title="Ближайшее напоминание">Дела</button><button data-info="time" title="Время за компьютером сегодня">Время</button><button data-info="weather" title="Погода (нужен интернет)">Погода</button></div></div>
       <div class="drow" style="justify-content:space-between"><span class="dl" id="autostartLbl">Запускать вместе с Windows</span><button class="sw2" id="auto" role="switch" aria-checked="false" title="Автозапуск"></button></div>
-      <div class="drow" style="justify-content:space-between"><span class="dl" id="autohideLbl">Автоскрытие (браузер, полный экран)</span><button class="sw2 on" id="ahide" role="switch" aria-checked="true" title="Прятать остров в браузере и полноэкранных окнах"></button></div>
-      <div class="drow" style="justify-content:space-between"><span class="dl" id="gahideLbl">Автоскрытие в играх</span><button class="sw2 on" id="gahide" role="switch" aria-checked="true" title="Прятать остров, когда запущена игра"></button></div>
-      <div class="drow" style="justify-content:space-between"><span class="dl" id="notifLbl">Сообщения Discord/Telegram в острове</span><button class="sw2" id="ntf" role="switch" aria-checked="false" title="Показывать уведомления о сообщениях в острове"></button></div>
       <button class="b sm" id="fxOpen"><span>🌿 <span id="fxOpenLbl">Эффекты острова: трава и волна под музыку</span></span><span>›</span></button>
       <div class="drow" style="justify-content:space-between"><span class="dl" id="langLbl">Язык</span><div class="dseg" id="langseg"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></div>
       <div class="dsec">
@@ -929,6 +1170,14 @@
       <div class="fxhead"><button class="b sm" id="fxBack">‹ <span id="fxBackLbl">Дизайн</span></button><b id="fxTitle">Эффекты острова</b></div>
       <div class="fxcard"><div class="drow"><span class="dl" id="fxPureLbl">На острове</span><div class="dseg" id="fxPure"><button data-pure="0">Всё</button><button data-pure="1">Только эффекты</button></div></div>
         <div class="drow"><span class="dl" id="fxPulseLbl">Свечение под музыку</span><button class="sw2" id="fxPulseSw" role="switch" aria-checked="false"></button></div></div>
+      <div class="fxcard" id="fxXmasCard">
+        <div class="fxrow"><span class="fxt">🎄 <span data-en="New Year">Новогоднее</span></span></div>
+        <button class="b sm fxbig" id="fxXmasAll"><span data-en="✨ Turn on the New Year mood">✨ Включить новогоднее настроение</span></button>
+        <div class="drow"><span class="dl" data-en="❄️ Snow on the island">❄️ Снег на острове</span><button class="sw2" id="fxSnowSw" role="switch" aria-checked="false"></button></div>
+        <div class="drow"><span class="dl" data-en="How much">Сколько</span><div class="dseg"><button data-snow="low" data-en="A little">Чуть-чуть</button><button data-snow="mid" data-en="Snowfall">Снегопад</button><button data-snow="high" data-en="Blizzard">Метель</button></div></div>
+        <div class="drow"><span class="dl" data-en="💡 Garland around the edge">💡 Гирлянда по краю</span><button class="sw2" id="fxGarSw" role="switch" aria-checked="false"></button></div>
+        <div class="drow"><span class="dl" data-en="Blinks to the music">Мигает под музыку</span><button class="sw2" id="fxGarMus" role="switch" aria-checked="false"></button></div>
+      </div>
       <div class="fxcard" id="fxGrassCard">
         <div class="fxrow"><span class="fxt">🌿 <span id="fxGrassLbl">Трава</span></span><button class="sw2" id="fxGrassSw" role="switch" aria-checked="false"></button></div>
         <div class="fxchips">
@@ -939,6 +1188,7 @@
           <button class="fxchip" data-gc="neon" title="Неон-радуга" style="background:conic-gradient(#f33,#fd3,#3f6,#3cf,#a3f,#f33)"></button>
           <input type="color" id="fxGrassCustom" title="Свой цвет">
         </div>
+        <div class="drow"><span class="dl" data-en="Kind">Вид</span><div class="dseg" id="fxGKind"><button data-gkind="grass" data-en="🌿 Grass">🌿 Трава</button><button data-gkind="firs" data-en="🎄 Fir trees">🎄 Ёлочки</button><button data-gkind="icicles" data-en="🧊 Icicles">🧊 Сосульки</button></div></div>
         <div class="drow"><span class="dl" id="fxPosLbl">Где</span><div class="dseg" id="fxGPos"><button data-gpos="top">Сверху</button><button data-gpos="bottom">Снизу</button><button data-gpos="screen">Над экраном</button></div></div>
         <div class="drow"><span class="dl" id="fxWindLbl">Ветер</span><div class="dseg" id="fxWind"><button data-wind="calm">Штиль</button><button data-wind="breeze">Ветерок</button><button data-wind="storm">Буря</button></div></div>
         <div class="drow"><span class="dl" id="fxDensLbl">Густота</span><div class="dseg" id="fxDens"><button data-dens="low">Редкая</button><button data-dens="mid">Средняя</button><button data-dens="high">Густая</button></div></div>
@@ -989,6 +1239,27 @@
         <div class="drow" id="dragRow" style="gap:8px;cursor:move"><span class="dgrip">⠿⠿</span><span class="dl" id="dragLbl" style="opacity:.8">Перетащи сюда, чтобы поставить остров куда хочешь</span></div>
         <div class="crow"><span id="cEcoLbl" style="width:auto;flex:1" title="Меньше оперативной памяти: без видеоускорения и с более редкими проверками. Эффекты (волна, трава) могут идти чуть менее плавно. Остров перезапустится.">🪶 Экономия памяти (остров перезапустится)</span><button class="sw2" id="cEco" role="switch" aria-checked="false"></button></div>
         <div class="crow"><span id="cLockLbl" style="width:auto;flex:1">🔒 Закрепить остров — не сдвигать мышкой случайно</span><button class="sw2" id="cLock" role="switch" aria-checked="false"></button></div>
+      </div>
+      <div class="dsec">
+        <div class="crow"><span id="autohideLbl" style="width:auto;flex:1">Автоскрытие (браузер, полный экран)</span><button class="sw2 on" id="ahide" role="switch" aria-checked="true" title="Прятать остров в браузере и полноэкранных окнах"></button></div>
+        <div class="crow"><span id="gahideLbl" style="width:auto;flex:1">Автоскрытие в играх</span><button class="sw2 on" id="gahide" role="switch" aria-checked="true" title="Прятать остров, когда запущена игра"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="🖱 Show hidden island at the screen edge" title="Когда остров спрятан (полный экран, браузер или вручную), подведи курсор к краю экрана, где он стоит, — появятся часы. Увёл мышь — остров снова спрячется. В играх не срабатывает.">🖱 Показывать у края экрана, если спрятан</span><button class="sw2" id="cPeek" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span id="notifLbl" style="width:auto;flex:1">Сообщения Discord/Telegram в острове</span><button class="sw2" id="ntf" role="switch" aria-checked="false" title="Показывать уведомления о сообщениях в острове"></button></div>
+      </div>
+      <div class="dsec">
+        <div class="crow"><span style="width:auto;flex:1" data-en="✨ Animations" title="Плавно — красивые переходы между вкладками. Оптимизация — почти без анимаций, легче для слабого ПК.">✨ Анимации</span><div class="dseg" id="cAnim"><button data-anim="smooth" data-en="Smooth">Плавно</button><button data-anim="fast" data-en="Performance">Оптимизация</button></div></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="🌤 Sun &amp; moon on the island" title="Днём по острову медленно идёт солнце (утром восходит слева, вечером садится справа), ночью — луна и звёзды. Ничего не мешает — это лёгкий фон.">🌤 Солнце и луна на острове</span><button class="sw2" id="cSky" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="⇪ Animation on Caps Lock and language switch" title="Когда включаешь Caps Lock или меняешь язык (Alt+Shift, Win+Пробел), остров на секунду показывает это мини-анимацией.">⇪ Анимация Caps Lock и смены языка</span><button class="sw2" id="cKeys" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="🌦 Weather on the island" title="Снег, дождь, гроза, облака, туман и ветер — как сейчас за окном. Погода берётся из интернета (Open-Meteo), город определяется по IP. Обновляется раз в 10 минут.">🌦 Погода на острове</span><button class="sw2" id="cWx" role="switch" aria-checked="false"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="🎧 Devices: headphones, speakers, USB drives" title="Подключил наушники, колонку или флешку — остров на пару секунд покажет, что подключилось (и заряд наушников, если Windows его знает).">🎧 Устройства: наушники, колонки, флешки</span><button class="sw2" id="cEvDev" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="🔊 Volume & brightness bar" title="Меняешь громкость или яркость — на острове появляется полоска с процентами.">🔊 Полоска громкости и яркости</span><button class="sw2" id="cEvVol" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="🌐 Download speed" title="Когда что-то качается быстрее 1,5 МБ/с, в строке острова видна скорость загрузки.">🌐 Скорость загрузки</span><button class="sw2" id="cEvNet" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="Steam downloads" title="Пока Steam качает или обновляет игру, кружок у часов заполняется по процентам, а в конце — «загружена».">Загрузки Steam в кружке у часов</span><button class="sw2" id="cEvDl" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="Mic and camera indicator" title="Как на iPhone: оранжевый значок — какая-то программа слушает микрофон, зелёный — включена камера, красный — микрофон выключен (Ctrl+Alt+M). На главной видно, какая программа.">Значок «микрофон / камера заняты»</span><button class="sw2" id="cPriv" role="switch" aria-checked="true"></button></div>
+        <div class="crow"><span style="width:auto;flex:1" data-en="🔔 Reminders: 15 min ahead and «snooze»" title="Напоминания предупреждают ещё и за 15 минут, а на главной появляется плашка «Готово / +10 мин».">🔔 Напоминания: за 15 минут и «отложить»</span><button class="sw2" id="cEvRem" role="switch" aria-checked="true"></button></div>
+        <span class="dl" data-en="⌨️ Hotkeys — click a shortcut and press new keys">⌨️ Горячие клавиши — нажми на сочетание, а потом новые клавиши</span>
+        <div class="binds" id="binds"></div>
+        <div class="drow" style="justify-content:space-between"><span class="dl" style="opacity:.55;font-size:10.5px" data-en="Esc — cancel · Backspace — turn off">Esc — отмена · Backspace — выключить</span><button class="b sm" id="bindReset" data-en="Reset">Сбросить</button></div>
       </div>
       <div class="dsec">
         <div class="crow"><span id="cClipLbl" style="width:auto;flex:1">📋 Показывать на острове, что скопировал</span><button class="sw2" id="cClip" role="switch" aria-checked="true"></button></div>
@@ -1196,6 +1467,7 @@
     presetLight: { ru: 'Светлая', en: 'Light' },
     presetNavy: { ru: 'Синяя ночь', en: 'Navy night' },
     presetMint: { ru: 'Мята', en: 'Mint' },
+    presetIce: { ru: '❄️ Лёд', en: '❄️ Ice' }, presetXmas: { ru: '🎄 Ёлка', en: '🎄 Xmas' }, presetSnow: { ru: '🌨 Снег', en: '🌨 Snow' },
     modeColor: { ru: 'Цвет', en: 'Color' },
     modeBlur: { ru: 'Блюр', en: 'Blur' },
     modeImage: { ru: 'Фото', en: 'Photo' },
@@ -1222,7 +1494,7 @@
     autohideLabel: { ru: 'Автоскрытие (браузер, полный экран)', en: 'Auto-hide (browser, fullscreen)' },
     gahideLabel: { ru: 'Автоскрытие в играх', en: 'Auto-hide in games' },
     dlLoading: { ru: 'Загрузка', en: 'Downloading' }, dlPerSec: { ru: '/с', en: '/s' }, dlDone: { ru: 'Скачано: ', en: 'Downloaded: ' },
-    fxOpenLbl: { ru: 'Эффекты острова: трава и волна под музыку', en: 'Island effects: grass and music wave' },
+    fxOpenLbl: { ru: 'Эффекты: трава, волна и 🎄 новогоднее', en: 'Effects: grass, wave and 🎄 New Year' },
     fxBackLbl: { ru: 'Дизайн', en: 'Design' }, fxTitle: { ru: 'Эффекты острова', en: 'Island effects' },
     fxGrassLbl: { ru: 'Трава', en: 'Grass' }, fxPosLbl: { ru: 'Где', en: 'Position' }, fxLenLbl: { ru: 'Длина', en: 'Length' }, fxPulseLbl: { ru: 'Свечение под музыку', en: 'Glow to the music' }, fxLyrLbl: { ru: 'Текст песни', en: 'Song lyrics' }, fxLyrMiniLbl: { ru: 'Строка в свёрнутом острове', en: 'Line in the collapsed island' }, fxWaveLbl: { ru: 'Музыкальная волна', en: 'Music wave' },
     fxWindLbl: { ru: 'Ветер', en: 'Wind' }, fxDensLbl: { ru: 'Густота', en: 'Density' }, fxMusLbl: { ru: 'Под музыку', en: 'To the music' },
@@ -1382,6 +1654,18 @@
   var over = false, pinned = false, popup = false, popTimer = null, dragging = false;
   var islandDragShrink = false; // пока тащишь остров мышью (вкладка «Кастом») — сворачиваем его в маленький вид
   var T = { total: 25 * 60, left: 25 * 60, running: false, done: false, endAt: 0, doneAt: 0 };
+  // живые события: скорость сети (объявлено здесь — draw() и mode() вызываются с самого старта)
+  var NET = { rx: 0, tx: 0, show: false, hi: 0, lo: 0 };
+  // микрофон (mute: null — микрофона нет), кто держит микрофон/камеру, загрузки, перетаскивание файла, быстрая панель
+  var MIC = { mute: null }, PRIV = { mic: [], cam: [] }, DLS = { items: [], steam: [] }, DROP = { on: false, t: null };
+  var QK = { on: false, kind: '', res: '', timer: null };
+  var SHELF = [];
+  // Свои PNG-иконки (нарисованы для острова, без сторонних лицензий)
+  var PIC = {"mic": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAADuUlEQVR42u2aX4jUVRTHv+e3v5ndcF+yoBZBzZdkFyIIlihEIjNEkWXBh54SlN58WsHAN6EgCFIQn0LoQd+lP/QS9FCwFIoV9hCEYpZoKC7J/puZ36cHz4XLb2d2d2Z+v51ZnAOX38zlzu+e7znn3nu+5440kIF0JVbGS4FEUiIp865EEmbW6HuLAEOrAQOsbz0AJGaWAa9KmpY0KSmV9JukK2b2vY8zM6OfrG7B8sDHQIPmchkY8fHWTwASf37mijaAGlD3VvMG8C2QlhFOXcU8sN8VXAayFh5Y8ueM/ybtJwBfuuI1WkvD259ApeceCAoAo8A/kZKrSQA5Hodfp5IUhKUq6Zk2drZU0mgRO2FRAPDWjmRFTJxok8sAwADAAMAAQG8l7ZKsUOCJPtQJ6UnbncjMsnAIORiiw6wzUvKEG9RLDaFAQoBJ4BSw08GEdCDpcG6AZ4EZ4HCcY5WR7094ugxwG3gupMXADU/U6mskchnwHzDmv60A30Vjpteipp14IIx7U1JF0qKkbZLGPATqkr5xT6yW4zR8zKyZ3XXDjEia8BDKJO1vJ8lr1+0PPNarkmoOJHjoU0n/OsBakzVRj+Y7netf8PVoku6XsQaCVX+Ndp9hSa+HzcDM7kmakjTnIMwt3og2jETS+2b2E1Dx97wsabsDMUnXyiTuFeCXKJZ/jtZAYGbjzs7mo7iuAT8Cb4f4Bqr++QsfUwceAS+UtZBTf57wCRf9ecr7qzHHBXYAh4ApYHdMQSPlD0Y8GuBiOwu4Ew8kwBbgj9zEx6NxVQ+PFdw5KO7f3wLmoqrFY2BXmKdsAr8nVzYBOBe21Rxoy/VVgZPAQq5S8UFp1m8RSkejvT0ocQc4CxwAtnsRawR4EdgLnPHzIpD/4MFPNrTMEoGYjhbrUu7QmndAdzxUmtWHAD7sSY0oCqdXgK9zCjY7jfN9V4F3NiRs1lOJBvYBl4B7TQpZQR4CXwFHwkLvmfKtSubAVuA14IeoxHgbeAN4fr2l+J54I+eRjyLL/54DPFTUQVXYwglExEOjIWkpTlkcXBal4P1DKXPWxJVM8gDjS42+8IArYX4rk0TWTlpxighQFkB0c1uTdhk2OKNKnRNI0rIrHIfQitAJ11E9uSOL3D8s6XNPq2952ARS85I3SZqXNBvNmTkh+lvSUX9a0etjPSfxsTXuAsLV0mp3Bue7OYnTLsrpkvRXAe+/2ZNr1qhK8Z6kdz0srA0DmKTrki6EkkpfXb1qs/zVwA+obt7TeCotH+R/+fUBrpFvKZQAAAAASUVORK5CYII=", "micoff": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAEB0lEQVR42u2aT4hcRRDGv3ozm6wku5IEBVH8c/CiImLCEg3eRIkHhb0JHgKKnnLKYVdFPJmriiIevOo9B9GL4mFXBA8qggdBYuIfUBDByGZ3Z9/8vFRL2byZN7Pz3hshaWh6duZ1VX9VX3dV9VvperveZmrWhlCgkFRIGvpXhSTMrOwUHVAAfcCmmNOrkWedeAAwM2PU36MWaGZD4AFJq5JWJPUlfSvpgpl9NqmsWS1vPj4IvAAcDdSofD5ZHjgPlFS3D4BFf97UIn8FHAeuuuJvgOVRIMKc1/35EhgAe94H3gE+dloWrYAA+j6edYVXfNwAlnIQwfKP+XO7wHCEB3Z8PBd1NU4f7ze55Qme2Mg9EQBc8IUPGN1K7z8AC23SKO2BG4FNV77l42YAkRZ/CPgzLHBcSyDvGbevmtwLy275HESi0wLQA17y3wZjKET4baXu2G0SxFKFJyKd0r55cQIQ6fsTrQOo8MQ4Oh2cEES3AKakUwKxPgZE9wCmpFOdJ+YDoEE6zQ9AQ3SaL4AG6FTOHcCMdNqdO4VSjTADnUrgeALgsvpdxARrgE7r8zpGU360AqwBd4bkb1I6HfDxVeBU8OgR4Bzw5ChDNcX3ewOHLwPHQvY6KZ1S2tEPdPwkxInVxj0TlD4f0usSuC/LSqfKnfzzYeDXcEK9O02tMG0q+4ckJB2QNJC0ndYhSV4PF2Z2RdJpSZ9LukHSVUmnJH0ELJvZXrDw0Ovmntfov7d5ZN4dykSAZ6qstY9U/OVAoadaqdac5wtepaWI+mXgs82Yir/i1Ly5rY2c18rbPq6lE2YMiLrTKcl+qNVj1E+NQ8D3WVR9LgJ1WhTZdctEp1PbsSAt5pHs2gTgTeBYjffq6LTQBYi0mDMhPU7XJT8DbwCngdv9Emsxm1dHp6JLEKthETtZ5bUFXHJQ61kkrqNT0SWd7gc+zBa/V1ELr0WaTECn7kD450eB94HfKi6yUg1wNgPxv6DTf+44gaN+r7oRqq9LwEngjn0Eu/ZBhLw+euS14InvZqzsek3lQqNfNJiVZlZ6tC4k7UQ9qXDJ5kySOy25XGsNQCYcMxvmsh0g+ZwA4i8HsekgtiU9LOlT4DZJVkWnoonobGb4Xijc2sWIvfJv9znmb2uqQCxK+lvSCUnrVUaZGYCZ4cr7Zjb0vuvKIoWG4fdhWDDJKxmdnpD0laTDPv9io28pA2UOSnpP0klJP7pBzHP8u7xL0pakL4LOoaRbJf0i6YyPyRM95/wtktYkXZb0lqS9ZLQmI/GzNe8CBtldUFV7u6JKm9iw+80AkxV+akD+xSpqOoh0fJajLG+zbGBX9LSkx50WNoUBTNLXkt5plB661v7VwKPkLHLKa9Lyqf0Dy02VchoK8nAAAAAASUVORK5CYII=", "cam": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACVElEQVR42u2YsWsUQRTGf9/sBhS0SRMbKztbRUEQLCzEQkglWFlYx16wEy21EUtJYa+VRdTGRgxBSOc/INgqSMzt7mfzFpbzLu7F28sF5oNhh9vbme/NezNvvgcZGRkZGRkZGYeGpr2wLaAAakme14S2CwBJ9WBWBflB0Roydw/YliTbPglsALeA1X95rA/neH4BXkrasl309USv/9pOtmX7jO3PHhYP2zl7cEp93ZpsF7a3YpI92/Wc28h2FeOvHxROtstO/7btZ7HAaWpM2r4ag48GXP2R7cb29iRCbSRE/5ztV/Hd23GD04T9cA1oBt7DRcx3HliT1HTCt5DUAMn2BrAN3AlOv8YHKicMnqI1CzjGU4dDKWkfqG1fAZ4Cl+LdHnBibMH/8sBRwZEX9m2v2X4OfAzyVbwvp31cLkMyjc16B3gEnA3STR9+R21AAfwELgCb8VsVvHrlnHJJQmglVryZldMyGNAakQ57ChxrZAPmyKM5TO5JS0J+r5PUqs7NdekNqIFTwA6wDnztHKH1cfGAJTWSXkf2fRIeKcIIz2qAOAJZa3tF0g9JD4DLwPvOpa+axYDRgi5ybQiN2n7cRktJu5KuA3eBb3GR86SwShMk37sFhFYbGruSvttOEUaWVLUqTNImcBF4EZ443UeRJdtvQkD8DvVUx/N/W90RM7Z9YwZFdtP246mKbEwTr9r+MKAiq2zf76mJdVAF46CqRAHci+NtdQ6buw3RHWBT0qdZqxJA06tGdazrQhMqc80smbGnBvCglbmMjIyMjIyMBeEPQL4t+wW+fAAAAAAASUVORK5CYII=", "dl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAC+UlEQVR42u2ZPWsUURSG3zMzMR9CEElU0BAJYiVWlmKnoI2Vjf4AOxtLQRv/gFiJv0BBwRSBCIKFjZWRoGiSRrDRQkExySabeWzO4GWY3ezsZHazuAeGe8Pkzn3fc86952OlobQWwAAbVPBR0XxgNO/jOHBo4DTvrnMOWAO+Adf8XTwIBBIfn/BPPoaW2Uup0ze/SEolke1jZuz1JkmNBH4FCqKuTeq0QOjvNogEeiJDAkMCQwIDLknFZI2qwcmjs3X7raTbTc0sDeZU+A5VAl1XLmRmAGeASZ9H3YIHYuBsPpOthUAGFHggaVnSEnDKzNIsiev0Ow5+XNJrSe+BBWC09gIFOOIZ5o6Pn4ETWbocZKP3gmz0U/Cd2MdRYNHfN3y8UDbtjkq4Teokfkha8LUbkk5LegXMmNlOu3Pl61NgTNK8pEuSNiUdkLQqadldKK21xgUmgGeutXUfV4CZ4P/uhhYILDgGvMytXQKO11UztCoX44DERuBOs/7+fkBgNXCbPPh3wHRPa+egbIwKSKwBh4HbAYFl1/xiAfipvpSbAYm4wJ3eAo8DAiuB5jcCt5nua63cgkSD1tIocJv+Fvot3GkTSNuAn9pXXYqcJZ470K0A/HbP3cbBRJ1u1MISjSpuUxaDus1HciSyZz6wwIeybtN1PAgCznXgDXCnTJM2sMQk8Ah4CsyVBJ9huJFh6IhUsHAudwAvVtVeGQX4eDJ3EVwuwpC0yZHWJY34fLZMf8czTQsbW1n90MlyH4/6fMt7THERhjyBrLD47onahP+93U3NIGmnwj3SdDyJK+JrUZcvalOpRb3orO1iiXDfkTLpNNp/wn/dlYi80kqgduPEfgHEVQjkff63mTX9YNUtTb8uf+6CqS2BZlDWIekWcMVdLu3B4UXSVA74dicEssXHJB10IibpvD+9lh1/Eo9FS7vFgUwafm31O90NA9ifotvI2jScrkq66R0D6/PV+cLMHnbcBRykX9etXS6+j4Kaec9pKEPZa/kLCdDi0k4O2pMAAAAASUVORK5CYII=", "dlok": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACvUlEQVR42u2Yz2sTURDH5+0mIig9iNLeFKV41D+geBAM6EXwaE+eehNBQWrwL/DYHJTioWdP/gei4lX/hlJBUqGC1KZJmo8H5+n43KTbbPdHZAcesyTZ3c93Z97MbERqq6222mr7XwxwgJtV+MgKmUl44NzMiQAa6tvAN+ADsDAT6QQ01d/jlw3Vt624qj/5FtADBkBfBbT0u7jq8EsKPzLwy+Gmrhp8rH4R+KzQPfWPq/7kPfw8sBnAP7X7Is9GEwPRUUOs5zhgTisNwJ76DZ9ahVaetCIUPFLx7wL4Vz46ucH7mgycBp4Db4BraUqdnuc37UYA/16vGeW6aQ3AKn9sB7g6SUQA/zKA/wjMFVJxDMRDvfmu+u1JIkyjWg027CZwqbCKY3L4JLAewHSBK6EII/pRwu8XCy+XdjYB1oJ06NpIGPg7+n1fx4QecL20MSHI6U4g4nc6mRHhQEeEgQpolT7j+F4wJhLbwGVdX1WAT52V3BtVRhEe9IsugH31DyoDP0ZEJwC2x53KjsYTIuFT6kUpI4Jp7dFhpS4QsW4i8FbBpx4R0jIkQk3ZJxrAE+AZcCZLl506YuYF+67OKu1p308zPHnPsOwZUl3PnHiRv+1Gms7p+0SWnDcMF/RNzdvNJIZxlSESkR8i0tTj8/r5RCjnHCIyzLj9/D3m9bgvIrGufxjC/ER9V0T2VEAsIoMSitxQeRrKsBUwJgqwkYkSnkqR5oL7NselSmIqVvGV+igCZsbStvdIR4EG5B4c3/jiLALCnP/unBseQ4VJu3kF2DmEaaKAoYiMTO7dB25pyo0K2LyIyNkAfJBGgD95QUROqRAnIku6irYDXQ3tRZ/CSIyLwL7pAWWabWC7SdXIJY0DzjmA2yKyIiInSuoDFva1c27Ns+U3CZbU7Sb+EVuRpuaccwdSW23Hbz8BZaIM/IPqOLkAAAAASUVORK5CYII=", "pad": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAADY0lEQVR42u2YTYhOURjH/8993/HR+GhkQZIkRTYSaZSUkDLKx8pKykaUsqFsrYSFhZIaKytKSmJhIzYWWEzGCiUfYzGkKczrvT+LeY6O674fd+aOlPuv07n33HPO832e51ypQoUKFSpUqFDh/4UVmQyYpKTouiIkJKVmRrm7QgLU/pZWi9CzbjRuZk1/nytptaRVbglKskbQ+GtJw2b2MQgiiUlZxJkPz5uAQeAt049R4CYwEFuksAm9nwVcBNKIQAo0pqk1M8LcBBYVEgIwb/OAB75R0wmkJWo67PkjM576WBh/BaxsJYS1OGUSSfclbZbUkNSTWZd6M0m1Sfp8N7ETaL+RtFHSiCSZWRomZCUKAXumDfNhXX2KzL9zOtcygRyjx3lYKmkwZryd36+OTJvmmB3gGXAVuJ7jAu2QensPLI9on45cJw8N7/f4/HqeAHXvL2QWxfjmQpz0uX3AmI81uxAg7HnZ188BZgDzga+RkFkEZd7PxsKvBzP74R92t3AvSZrp4wtc4IWSeqO46TbvrHOaY2Y2Lqk/cpe0hcuapE3AEjNLfwvoyH1WAN8zmgj9G2AbsB1Y4fNnAzt87FKkrU6nD8ANYCNwAPiQ0XyzzboBp12LBah5vzVng/A81OH4PdjG9fJiIQ+PgKct5oR9j8cuX88xVSuz9wH7/H3YzJ4DvZJ2+vctBQpEk9SM+kTSETO74sydl3TC3SnpyGNkgQ2u8U4J6yxQA1ZOMZkFd3vo9Hs8ifYAIxkPCHMPxRZIosQkSS8kfXLN5J3L311jo54vRiWN+VhzCuV8rwd1wwu3OR7UccILxeOT3LwRBfKdqN5p5bvDXqfcK5gH2gX1OWAusBi4lfkWvOIlMCNbbGbzwP4uT5MyERQzAnzOCeKgzDPZRGY5VqhLeiRpvbtFXrkw1VooDzGtNMe9P0laI+njhLdNlBV/VncTieWwpHH/npZcC7VCzf2aiC8iYY6a2YjXa21ronAi7Y18sOxSutsTKtA89Ufy6pCUQjzs8sIr9sVGVK9PR4sPj3HgWCHmcyyx1K+TX/6i9hvAbWBtJ+Y7Xepr0YV+mWfdfr/YJyofryQ9lnTXzIayPEz2F4cVvlSX92slKe3Hlm+WREfedCCUzWnbk6ZChQoVKlSo8I/gJzbJMNGmysNRAAAAAElFTkSuQmCC", "shelf": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAADdUlEQVR42u2ZPYhcVRTHf//3nrMfiHEjaUQLwUKQgKRVYjCgYC3aBQsRYikqamMl2NhYCIKFjQkSQiTpooIWNhYpLESygrgIIqKk2MA6H+9v4Xl48zK78+bNm51dMwcud2beu+fc8/2/d2BJS1rSkhZJmpWB7QzwDPItyYfaira1SA8cB34HBi2WPwBcl/S3bbXxhGYImww4DzwH3GgRRgaOAteAp4G/AOYeTrbzmB/zvzRwe9qJ+UzwLKbdT9ZChzJi9qewXjGDPVaAP4Bvg2e5XyEkSbZ9BHgW6E3Jz8n8jaRf2ubAnVeFqhyItQLyGfdfxnAk8ehAWmrhnTiJ+6eAl4CfgX7VTWe1DfAIcFXSJ53nQ9R9bD9o+6bnS0/WQrXTMroGrM85Ku6dJjqmCaFMUmn7LHA26n/W0abL2MsV4M3/BcCbO5Q4KLy1R7nMJ1SX+toyQmzXClIrw/keHXqcrNF+AD0ttA8ktX4VeB64GTB3r42tBq6/KOnPhh7oAS90zR/bue3M9qct6vf3ttdivSZA8Qst+F+zvW5bY/lXP9ru2d6yPbTdtz2aMAYJrn91N1yfbP50vNtvyH8YMkrbD6WNda+O+0UIGTa0TiXohu1j4YW8slbyPQtPlVMchEYxb9leqedaMaFD58Al4K34PKq9UwIngHNxJj4CvCvp5XHVJZrg8cBQPeAd4LMxvKvvZ4C3E3lqinm+SizwcYPq83lyvOzbPml7w/Z9to/GeNj2b+Gp0vaPk46Qtl9J9vFrFJdGHkipCMUKYFh7VlnqdeAZ4K5470tgu4ZUVwJHDeP3NyQNbffG8K1k9boAc5ZUVo2qNgZAJmkT+CgU2ol5I4DZRoy1eFYAX0u6bDuX1K/zrWQ1geldgLHqkP9hWH11F76KZwDvd9X0ipk74X/w4brtE8DjYTmNSWQBP0j6LtaMFq5AdRkVG9oENpue7g6EB2pKZA3Csopv9ksBRbkr7E6Mlu3aSW+tfI1ytIkCO5KGY0rdPGkYobbdVoFRkniP2n4x6bz7QZWsU0nyl+PkF7fnl3PgnmTBEzEWRaNQaBW4u7rFvq0PJHU5B+6PZwWLpzw8cCwUuOUcU9SqSC6pb/s14L3whLr4I2TGG4sB8IGkrep2ZOK1SkDXdQ4GDSRtM+1N3GG4DdFhuchdXnQtaU70D6x+Bl70MZYcAAAAAElFTkSuQmCC", "file": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABwElEQVR42u2avW7VQBCFv+PrICUSSgp+JN4BhZ6CFDQ8BY9BFSHR8wi01FQo4VJS3AYpVZ4gVaQ0kZBCsH1o1ugKRbm21td2MUfaymPPfDNez3ptCE0rdTW0XQBFhq9GUhMp71sB24WkxvYr4AhoelaitT+VtLK9ADxUNcoONkUK4g3wLsPXDbCSVK8nZgyAVr+AKo0+57X2v1Pgr4EbST9sl5KqHICip22ZMRbpOs+Ar7afS6psl2MBDKVr4CHw3faLXIgpAErAwBPgm+3DHIhiwqffLfAYWOZUYioA0pyocyGmAHAKvE6V+AM8Ak7WJnYxRwDZFrCTsv8g+d9Jx58CK9svU+Mshu4DubqVZNtXwM87OnqdoI5tvwUubUuS5wJwYHtX0hJYbli+bAx8TIAydeNj4ML253TbVPfMEduu2mXHHCrQ+vkIfOi49HgPfNq03ChHfgIdpNFF+3ObxP9uj44VqOYIoA7vIO2bn+beiQdRAARAAARAAARAAARAAARAAARAAAQA2//E1KSdgnrLMdVr/gYF2Fv7XDRGUneHAmj3cc6ALylDiy1XYAGc/+ef+NWgj/0AarruUIem1F8m4bLHdQrtJgAAAABJRU5ErkJggg==", "calc": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAEgElEQVR42uWaT4gcVRDGv+ruyS6yGFdWAkZE8JBD9KBE8SLoxRAXBDfJQRADRgQPgiCIHkU8CEIOgnhTwYsQEQQjBESMGDBIJNFFYlAjEnGjrEokZmem++elHjweM7Mz3T0TQh4083q+7ve3qr6qei1d5cXqvARkdd8d1awkzIypzRbIAJvmigL5VHYAyM2s9PoOSTc32cVk5SVpXdK3ZlYBmZlVra8K8CDwOdBjOuUU8ESdndhM3gWsAGXUWdnyFZeXxp2EjTF4JN0h6aSkXFIpqfD/y5Y2OfexlN5uIWm/mR2ORbeJ6LzrK9NleqXy377XvwHyIAET7wBgZgZwnaQzkrb76phfXUkfSrqcKOOkBiSTtEfSUtR+2N2dZvZDLaUO5hK4EfgrWqUSuAw83KKR2AH87u1X0W7cu5kuFGOauTD7yuX1nJkd8YabmtHczM4AX0pakdT3PjSOjhV1+cK3tWxh9XE5z+rwVFbbB2mRaJq0lekqL9fsBNjMPtdg+1peaFGzz06Q2za8U3fgOm27tYEHFoH1hAdK4LkW+9oD/Ovtxjywqw0eGCZ2h4AnJW1E7FknoMok3RVxzkRtFQ39+DtbjshsVjoQVq+qq3xJO1aX0YuWoqnYLVbkdrAJFsSltkVrKkL5EDEYNKhWBtwaD/hgjkh6RNKjkj6NghKTdFzSfknLkj5IsO8lHZC0W9Lb0a7MxIz2vf7JgHeO+TMngS0J9r5jvwBLCfZ6FMwwiRltMoHdgAFzwLzXVxw76O/OO54Buxx71bE5oONR163ARtTH2BNoIotFnITyejFEtwZhFulE3oBLau/AZ7Eb4at5wp9ZBRaS9j5y7DfglgR7c5YiFP8eAx4HDgBfJYM4BRwEHgOOJtg54FlgH3A4StMw6QTGCeoXJf0oaTFhy0HMGZvKOlh6f4+ZfT0qtdKUiftR3FpEvBBMZj8isSJh8F6kh50rRWRF0gaJYuZDVtkkzSXMnM1yAmEwlyR97ANd9kGFwZSOXfK8z9Ykr3RU0pqkhyRtq+vM1Y0HKuBXYGf0/N3ABcf/Ae6PsNuBs451gX0Rtg04PksrFDLTT0eENOf15x17xe+3RNhex96LzG7A7kuSvFMlsvDOqoeBpcfIHUmnHTsdhYil11f9/rsoIdYHCkk/eapy4ti4zgSC07ViZj0z65tZ18x6koJo7HWs63jPs26StGxmpZl1JVVm1nenbj5y9qaqA+HqOhnd4M+84CIQ5PhlYAm4HngK+C/C3gK2AwsuWn8kPlCrOpAmd9NyAfhzSKp8HVgbgl10t2JUqr2V5G7P5XNQKSXdFNVTIluMxC4OHUtJC35VQ0LKyk1wPR1wNyI3s4uSTgw5kcnD8eiA6CzG0mPZUVgIN3+WdNZdmrKpEh+KOqmGBOWjAvZxMdz9yCS9YWYbAxam9iHfi5GM9p0P2rz6UfvveBCUtX3M+gxwfornZH8DrwUjMk7acuKDbmCrpAck3dZyonlN0hdmdj4MvPXPDlo7fL4Snxok/DCNjz3kzFzpWir/A8jwT/zGmp0+AAAAAElFTkSuQmCC", "tr": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAFlUlEQVR42u2ZXYhVVRTHf+ueOyM6fsz4VWApJpSa9lBmD/mQFkKQIH1ACCkY9KkhaOVDb0FQDz3VS1FSEERRIolPQQgRVg8GAxlINoPYh5kDwug43XP+Pbi27U7n3Dn33qP44IbDvnefc/be62P/13+tA9fb9dZTs6JBSUn42eP8DSAzs+yqCCDJAMxMdS4iqVEkhK/XcEU1il4NSixTgsWThY1L2gI8DAyWWalCy4AjwHtmNlImRC0WcE0YkAAfAY/VuMYZYJOZHQlCBEsDM4C3gEXAycga5v1sYC6wCxi+ZIgCJUhqer9Xl9pFSa0aros+36ikAUnmV1hvk6q19+N9xi0MpJL6ge1u+sSvIrdoZ828uyVAC1gMbDSz/Q4QqVvhe+Ab4Faf23LzDQD97dy4GXxf0kxgYWTGMlTp6hwDt4SNRSDxO3CvpKHIdYL7DALfAdPboWEzt0jaZhOTwC8lmhcw5ApQgcYM+LsIhcxMZjZWcK9VBcabFeJC5pofAVaFsegwTnM32Qm86UpoVok5bnkrUUhfFdM2O3CD1Mxa+Q0AE66x8a5gMBdzJAXBVJcAQUOzJW32/z+Z2TFJA8BGv7+2XXTvMo6kbo2sDgEWAfv99+vAXuAG4PMC5OmVfqSOXDdG8aIWVLnok1+ItDTuY2ldmvdz8Stw1F30QBk3a3Y4eYgPjYKxWvhTONhm9pekdcACMxv1e2lduH5lKfK/Qpw3s9ECpOraAlddiFL+06MAFhHAyofTaURSFSJz+UlWRPO7FaDlGprs4J3z7sNpD3lFkj8H3RxigKclbfIo3D8F/ofx1ZI2+BxpBxwqoN9RM7vwv7wiHBBJg5LOOn3NdO21EUlbQ4Z32S/dFRrAOeCYS92qoJl0CnpdlBpmJVe7eyEiLwE+kPS487AkzsgSM0slPQR8Efy8x0wv6ZA2TAXpLZ9zFFgOTJqZLJ94S3rKqcJgHfm8C7MN+DZUKXKCnvfU8ZxTBuXOXArcD7ztvxvAnWb2g6SkGeFu5kK8I+kg8IBz/I7LKJ5hPReNf2VmJ0uQZQfwDPCGmX04RZknQHffVJjbaxlljR+81PsVkhqSmlGfSFoY5c1jkmb5eOLP9Xm/NjffmrDXRkEETKNFOr2meeKdt1wobl0ucjmeP+swPO4uu93HLfd81hEb9ZcCF0/NrFXl8gDXaofzDtuppLmexcmTdwF7PDdP2/GfSmTOc9W07iodkPicO4F5ji6fuQA3AU/6/aQrAaLA1ifpQUnz4vEaCmmppAXADh8bdpQ64f93S5rtVrRuLBDG3gUOAQe9ZmQ1an8LMN+1/6KZjQMvua/fDGyuaoVGG/6x2LWwEpiZKwl221qSpgMv+DoTwFZJ+7wWO+nju0MBrJukPmD5cWC9p491ZVuZpCe8yJUCM919/lP9AO4AHjGzT7o+xBHLbNRYRJ7uxYDAf8a8+Pun92MRL3pFUl8vAqgogYkKtI0OXCr48jZgqa+7B1gGrABuc1ddBrzq91cDj3ZM+6PK8T6Peqclzeogc0LS+lzkXC5pjlPiTNLPcbU6h35Dkk75cz9KmiHp7tx8d5VG4hz7C+af7xPP9X5Q0qogWIEl8hr7za2wyOf72MzGPdYortB5nfSAP7fUD/bpsvmbbVxnyIUY8Cqxcs/MA4Yl3QecywlxJvLlhtdMh4FTzuvnSNrlm8xyRE3R+RsFngfuyVXrzpZ+wwvZjqSvK2ZKS3LvhTNyNPpYEre04rz55ya8PxyvZ2Uf5CTd7uG+vyQBSYBDZvZpnKdG768BvgTm1EhD/gA2eOZoZpYZV6BFQqwEXgbWVUj+2yHhBHAYeM3MTsQfJK3dJirEABWV+/KfVh3Pe8kzAsvlSn3tLFVCHQlSgMy4GkHNtfypFrc6So1cb9dg+wfzREMHFg71fQAAAABJRU5ErkJggg==", "ping": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACHklEQVR42u2ZvYoUQRSFv9MzI2ZiJiYmIkaCIoJgIGgg7ANMJhqJoYEvYG5upKEv4EaLkZG+gIq5qWYrOzN9TG5DMXZPz7gz27VaB4oq6FvV91bd3yooKCgoKPifoaF+bLsCqq7PkhbZ7pptbYNmkBOwLUm2fQt40MKHgPeSPjS0Oe38KPo927VXY5rOyU2Ag2Dy0PZsqR3Gt4+JrXRifNIyRD+K8STGbWpdLc1pRTXUYWzL/ipOOYoARYBjYryDCFv1eKA8BUii5mIFzRiosxMgSQ8mwO3EtytxmV8kfc/uBJqky/YFYB+40UH6w/ZDSe9agtegRjwK1XkWzB+FmqRtBpwHXsacOkcjvhiMdeX5Bs7FeJGjG531rKdtMr4LAcQA9UeJxNkLsKoi6inMh08lIkB1Gp6kOtxmfgLYriTVtp8AT4EzLVXSN+C5pK9DncS4S20kLWzfB16tmH8VuGT7+q6Stb89gcbd3U0i6aQju7wGnAV+5ZhOH4VqjFpUpEnSZkPe8lU5BqcSB4oAmdlAn3v0BnWvT9oLzUOIeQczVaxRJ16pjbYOT7Zcas5ahJrHutpgE/+MwrZl+7Ltnz23yG9izp24nF2FF0E7dT8er3M7rTUK9SvAowhWilZH/xl4DdSRdtwEprHTy7SfJL1NUpR7wF7Ch5KK7kDS/rHfB9Z9JdkF7dZeaNZImRfNLm3y7hWqoVP5RlbwL+E3gPSZwN3OK9AAAAAASUVORK5CYII=", "cup": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAADiElEQVR42u2ZT6gNcRTHP2fuve+9/Hl5kj/lTyEJZaGwkChF2Sp2Hgs7UTZWdizsSLZKkoUFK7JQNrJQbBCxERH5G57n3TtfC2fyM+Zec6+59468U79+0/zmzJxzfuec3/ecgQJJUiQp4l8kSZZ1XUZBK5KqWQJLWixpYYZCkfNUyqhQ5PMGSWOSPkhaHa51k6J2XMTHQUlnJS1wKydWXQkMAcPAWr9Xdd6lks5J2tcrxX5zG59X6Sed9nuDPm+UFPvYnVq7EPAtKlKJvC+Rz2+BN0AdmJJ6pgZYMAjmp84zkcHXUwU+Aw13jUaTZ7Loo/MYEPclBoLn09bNQ5W+B3FZqUgFrMO1nioQBz6c9vl6i3io54iTjqjahnUFTAcGXKA070y/by3WCnfbapvPDwMjfv0h5R4jwfvepSw+29di4FNfwZqkvZJOSprjJ3Pk85Cko5KOSKola84zX9IpSbuKPoktD7r8hcFMWc+E91ut5Xnvf0XWxPoDwNQeyhEDHzvZhWpK8KqZ1YEdwKkm2aZowSPgBbBG0vgPb7L4b7PQUJBtekETQOQ7oAT9mlmjUwViT4G92oEvZvZF0ggwZmZfg2ylVq4V/SE+uj0ScDhN0hXgCXBf0nlJG80sNjPlrrElJRXUqBcfE+ovnZE0nFSDZUajjSZxMQpcSnYqS4l+K5Bkm2fATuAYcMJhSg34CmwGDntmqpTNhRo+P0vJsUTSPV+vS3ojaVbWSR6VqD0z1XtHQ2b2BNgflKAzga1Z1V2ZKrKGH6Ljnj5vAI/clQSs+ZdKSvkhFkL2WtkVSOB31a/nAsuDQH9eREHTTVAZe6aJPSaOeAE14etXs8rSsijwDahJmuco+BCwBxgHBoFrZnZXUiWNj6olgfMzgJvAMpep4pYfBMaAg54+ldeF1AcFZgT+HnvQvgdGzeyBpCgLZke97qS1gNMNlydylzoPrDezy+46cZ4gTiz/uEdZKhH6FnAA2AS8Am75YUaW37dSIHZfu+1V0pwAs3cLC1WA62Z2B7iTaukrT1HT7F/AAccp497zL5oSnPVa0jz/dTXgcKJzg6X6ORf9I7F/sO5zpyPkT8Dc9tBwhTWxvGFVkXRc0rcu7MBDSVv+VviWja2kFpW0AtgGrAswSbsd5yRBvASuA1fM7POfgrSInehaSi3i3dbGr9SooAMuOVHj/7adOEmTNEk/6TtXukdpXncZIAAAAABJRU5ErkJggg==", "copy": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAD2ElEQVR42u2aPYhdRRTHf2fu9QVEEg1pRNSExCJYaaGFjWBjrSEfhIQYSOUGCxErwcpGwa82CCIWWthZCClSKARiLAQREkjIhyQoMbAxye6+e9/f5gyMs/d9ZN/cSJY9MNzLMO/MnO//PfNgg/5fspLMJFlJnmY2ui9akGSSqp54V/fTAg8DTxZit2JmF51v6MUarnmTNJD0vqRLklpJI62dRj6WJP0iac8slljr4YOP75MDtAVHpOPFhZBU+/OYb7Kk8tRKaiQtS9oZ3Sk9Rz2HDNEnD/v7Q8DvwLvAHUBzZEYBu4GP/IwD4DXgQyAkexexxLlEY+8VdtOfk7j4PLV8CQtEapP34H5aA82c9UmJFW0cv7p0MTSzVpKZWTtPgjAzSZqa8sODDiXWtwCe62vHOKUCM5TM5/Wkjbx8NyU1FiFB9PNeBHDmI0lbgbeBV4AtY4JpR/K+IOkAsCoCk4xyBfjazL6Mli0hyH80788dWY4vTd9IqtylrAOWI+lMsv6TrjoQJkDYL4BngOUeYm8F2Au85S4ViriQpMrz+AvAy8AQ2AScBH4cU8YXgG3+fspHvi5+6FTAQeApL4BvSvrMzJrSAO0NL9+tpEVJj074zW+Jmd+ZYY99CTy4K+mJHKTdiwuNy0JKtDb0oKyTEj+OxyO+rgtKxLm7JX2xnhEqmJk1XakvyzYjX0fuFnGu9IfJrMGjgntqA0qsJwHq0i4Rg3h1IabyudAxX3uiCM4vSBplvNWXACHDOs0Y/NS4gLey+ZsddaDNUqa8hpQTIAF714BdvslhSReAfzq0VvnBXszm9kq6kRS/+NwNPOuC18DFeylkR5IC8rekx9ICk6095OuWe8BLjRfT25Kejq2cIkHsOT2Y2VfAt945IPmWnTTyGBq3pvIzLpjZJWBVh66eH30oAPuB08AxYPuUlmXlLZgU2HUJtQz8CnxgZj+4stqiQexVOW7+saRPgccnZLwGeBU44b9bAV4CrncAwKGZ/TmtN1oXbKtHDf0xZe31TNOXzeyvGfj2VgeiJdop9wPRAoNsfpO7YW4BRb59F7JxLpVrc+Sfqav83efXdKGxbqFErqXgZu76WJ9ZWYmrFEOm9YR5Jf58q8ANyYq70u3MA0IfAtxIGqqbgQOSTiZwYC390+DPfYn27wCL81ijs50BbAXOJ72gACwVAn4Dt8YA+M7MXo/NhKK3gpKOJphkmNxdzTuGznNR0q4ufFOyuXVU0tUeQNpPkp7rujIqdtEdy7ekLcDziTvNS1fM7Gyv16ezXjKXsHLvfzWIeKTgpfgogQkb9MDTv3G1Hrc+IX5+AAAAAElFTkSuQmCC"};
+  function picEl(k, cls) { var e = document.createElement('span'); e.className = 'pic' + (cls ? ' ' + cls : ''); e.style.webkitMaskImage = 'url("' + PIC[k] + '")'; return e; }
+  function picSet(el, k) { if (el && PIC[k] && el.dataset.pk !== k) { el.dataset.pk = k; el.style.webkitMaskImage = 'url("' + PIC[k] + '")'; } }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pic]'), function (el) { picSet(el, el.dataset.pic); });
+  var popPic = '';
   var S = { running: false, base: 0, startAt: 0, laps: [], lastLap: 0 };
   var F = { on: false, start: 0, apps: [], cur: '', sum: null };
   var M = { ok: false, key: '', title: '', artist: '', status: '', app: '', dur: 0, base: 0, rx: 0, cover: '', shuffle: false, repeat: 'None', canShuffle: false, canRepeat: false, estKey: '', estAcc: 0, estSince: 0 };
@@ -1461,6 +1745,8 @@
     setTxt('autostartLbl', 'autostartLabel'); setTtl('auto', 'autostartTitle');
     setTxt('autohideLbl', 'autohideLabel'); setTtl('ahide', 'autohideTitle');
     setTxt('gahideLbl', 'gahideLabel'); setTtl('gahide', 'gahideTitle');
+    qAll('[data-en]').forEach(function (el) { if (el.dataset.ru == null) el.dataset.ru = el.textContent; el.textContent = LANG === 'en' ? el.dataset.en : el.dataset.ru; });
+    try { renderBinds(); } catch (e) {}
     ['fxOpenLbl', 'fxBackLbl', 'fxTitle', 'fxGrassLbl', 'fxWaveLbl', 'fxWindLbl', 'fxDensLbl', 'fxMusLbl', 'fxStyleLbl', 'fxNote', 'fxPureLbl', 'fxPosLbl', 'fxLenLbl', 'fxPulseLbl', 'fxLyrLbl', 'fxLyrMiniLbl'].forEach(function (k) { setTxt(k, k); });
     qAll('[data-pure]').forEach(function (b) { b.textContent = b.dataset.pure === '1' ? (LANG === 'en' ? 'Effects only' : 'Только эффекты') : (LANG === 'en' ? 'Everything' : 'Всё'); });
     var fxw = { calm: ['Штиль', 'Calm'], breeze: ['Ветерок', 'Breeze'], storm: ['Буря', 'Storm'] }, fxd = { low: ['Редкая', 'Sparse'], mid: ['Средняя', 'Medium'], high: ['Густая', 'Dense'] }, fxs = { wave: ['Волна', 'Wave'], line: ['Линия', 'Line'], bars: ['Столбики', 'Bars'], mirror: ['Зеркало', 'Mirror'] };
@@ -1524,10 +1810,12 @@
   function mode() {
     if (islandDragShrink) return 'idle';
     if (NT.on) return 'notif';
+    if (DROP.on) return 'drop';
+    if (QK.on) return 'qk';
     if (over || pinned || dragging || typing) return 'full';
     if (popup) return 'pop';
     if (G && G.active && GS && GS.gameMode) return 'game';
-    if (CALL.on || T.running || T.done || S.running || F.on || remNow() || (M.ok && M.status === 'Playing') || batChipOn()) return 'multi';
+    if (CALL.on || T.running || T.done || S.running || F.on || remNow() || (M.ok && M.status === 'Playing') || batChipOn() || NET.show || privOn() || steamOn()) return 'multi';
     return 'idle';
   }
 
@@ -1682,6 +1970,11 @@
   /* ---------- скрытие по активному окну ---------- */
   var hintTimer = null;
   window.api.onVis(function (d) {
+    if (d.peek && d.visible) {
+      island.classList.add('peekin');
+      clearTimeout(window.__peekInT); window.__peekInT = setTimeout(function () { island.classList.remove('peekin'); }, 650);
+      try { window.__peekPop && window.__peekPop(); } catch (e) {}
+    }
     island.classList.toggle('gone', !d.visible);
     if (d.visible) { over = false; pinned = false; }
     var hint = $('hint');
@@ -1714,10 +2007,17 @@
 
   var popCover = false;
   var popImg = '';
-  function showPopup(text, ms, force, cover, img) {
+  function showPopup(text, ms, force, cover, img, bar, barColor) {
     if (F.on && !force) return; // в режиме «Не беспокоить» остров молчит
     popCover = !!cover; popImg = img || '';
     $('pt').textContent = text;
+    if (popPic) { $('pt').insertBefore(picEl(popPic), $('pt').firstChild); popPic = ''; }
+    var pb = $('pbar');
+    if (pb) {
+      var hasBar = typeof bar === 'number';
+      pb.hidden = !hasBar;
+      if (hasBar) { pb.style.setProperty('--pb', Math.max(0, Math.min(100, bar)) + '%'); pb.style.setProperty('--pbc', barColor || ''); }
+    }
     popup = true;
     clearTimeout(popTimer);
     popTimer = setTimeout(function () { popup = false; draw(); }, ms);
@@ -1739,9 +2039,11 @@
   /* ---------- вкладки ---------- */
   function setTab(t) {
     if (t !== 'home' && t !== 'lock' && !LIC.pro) { showLock(''); return; }
+    var prevT = tab;
     tab = t; island.dataset.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.classList.toggle('sel', b.dataset.tab === (t === 'fx' ? 'design' : t)); });
     ['home', 'timer', 'focus', 'day', 'apps', 'notes', 'game', 'design', 'custom', 'fx', 'lock'].forEach(function (n) { $('p-' + n).classList.toggle('on', n === t); });
+    paneAnim(prevT, t);
     if (t !== 'day') dyReset();
     if (t === 'fx') fxLoad();
     if (t === 'game') gameLoad();
@@ -1750,6 +2052,19 @@
   Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
     b.addEventListener('click', function () { setTab(b.dataset.tab); });
   });
+  // Плавный переход между вкладками: новая вкладка въезжает с той стороны, где она стоит в ряду вкладок
+  function tabIdx(n) {
+    if (n === 'fx') return tabIdx('design') + 0.5;
+    var list = Array.prototype.map.call(document.querySelectorAll('.tabs [data-tab]'), function (b) { return b.dataset.tab; });
+    var i = list.indexOf(n); return i < 0 ? 99 : i;
+  }
+  function paneAnim(from, to) {
+    if (from === to || document.body.dataset.anim === 'fast' || island.dataset.mode !== 'full') return;
+    var el = $('p-' + to); if (!el) return;
+    el.classList.remove('pin-r', 'pin-l'); void el.offsetWidth;
+    el.classList.add(tabIdx(to) >= tabIdx(from) ? 'pin-r' : 'pin-l');
+    clearTimeout(el._pt); el._pt = setTimeout(function () { el.classList.remove('pin-r', 'pin-l'); }, 420);
+  }
   $('shot').addEventListener('click', function () { window.api.screenshot(); });
 
 
@@ -1757,6 +2072,7 @@
   var LIC = { pro: false, name: 'Free', daysLeft: 0 };
   function licApply(st) {
     var was = LIC.pro; LIC = st || LIC;
+    if (was !== LIC.pro) { setTimeout(function () { try { if (D.info === 'weather') loadWeather(); wxTick(); FXR = null; fxrAt = 0; } catch (e) {} }, 300); }
     $('licl').textContent = LIC.pro ? (LIC.daysLeft ? 'Pro · ' + LIC.daysLeft + t('proDaysSuffix') : 'Pro') : 'Free';
     Array.prototype.forEach.call(document.querySelectorAll('.tab[data-tab]'), function (b) {
       b.classList.toggle('locked', !LIC.pro && b.dataset.tab !== 'home');
@@ -2232,6 +2548,7 @@
       var l = remLeft(n);
       if (l <= 0 && !n.nd) { n.nd = true; n.n30 = true; changed = true; if (!F.on) playAlert(); showPopup('🔔 ' + n.text, 7000); }
       else if (l <= 30 * 60000 && l > 0 && !n.n30) { n.n30 = true; changed = true; showPopup(t('reminderPopupIn') + Math.ceil(l / 60000) + t('minColon') + n.text, 6000); }
+      else if (C.evRem !== false && l <= 15 * 60000 && l > 60000 && n.n30 && !n.n15 && (n.due - (n.created || 0)) > 16 * 60000) { n.n15 = true; changed = true; if (!F.on) playAlert(); showPopup(t('reminderPopupIn') + Math.ceil(l / 60000) + t('minColon') + n.text, 6000); }
     });
     if (changed) { saveN(); if (tab === 'notes' && !N.cur) renderNotes(); }
   }
@@ -2240,10 +2557,10 @@
 
   // Фокус в поле ввода: окно получает клавиатуру, остров не сворачивается.
   document.addEventListener('focusin', function (e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.type !== 'range') { typing = true; window.api.focusWin(); syncMouse(); }
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.type !== 'range') { if (e.target.id === 'qkIn') { window.api.focusWin(); return; } typing = true; window.api.focusWin(); syncMouse(); }
   });
   document.addEventListener('focusout', function (e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { typing = false; setTimeout(function () { var ae = document.activeElement, t = ae && ae.tagName; if ((t === 'INPUT' || t === 'TEXTAREA') && ae.type !== 'range') { typing = true; } syncMouse(); }, 50); }
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { typing = false; setTimeout(function () { var ae = document.activeElement, t = ae && ae.tagName; if ((t === 'INPUT' || t === 'TEXTAREA') && ae.type !== 'range' && document.hasFocus()) { typing = true; } syncMouse(); }, 50); }
   });
 
   /* ---------- дизайн ---------- */
@@ -2251,6 +2568,9 @@
   var blurWas = null;
   var bgImage = '', dSaveTimer = null;
   var PRESETS = [
+    { id: 'ice', color: '#0f2f55', alpha: 100, txt: '#e8f8ff', deco: 'ice', prev: 'linear-gradient(165deg,#2a6aa8,#0f2f55)' },
+    { id: 'xmas', color: '#0f2f20', alpha: 100, txt: '#ffd97a', deco: 'xmas', prev: 'linear-gradient(165deg,#1c5034,#0f2f20 70%,#7a1520)' },
+    { id: 'snownight', color: '#0c1534', alpha: 100, txt: '#ffffff', deco: 'snow', prev: 'radial-gradient(circle,#fff 1px,transparent 1.6px) 0 0/9px 9px,linear-gradient(170deg,#1a2a60,#0c1534)' },
     { id: 'classic', color: '#000000', alpha: 100, txt: '#ffffff' },
     { id: 'blur', mode: 'blur', color: '#10101a', alpha: 30, txt: '#ffffff' },
     { id: 'glass', color: '#14141c', alpha: 42, txt: '#ffffff' },
@@ -2263,7 +2583,7 @@
     { id: 'navy', color: '#0b1d3a', alpha: 100, txt: '#e6f0ff' },
     { id: 'mint', color: '#0f2a24', alpha: 100, txt: '#7fffd4' }
   ];
-  var PRESET_KEYS = { classic: 'presetClassic', blur: 'presetBlur', glass: 'presetGlass', red: 'presetRed', green: 'presetGreen', yellow: 'presetYellow', violet: 'presetViolet', pink: 'presetPink', light: 'presetLight', navy: 'presetNavy', mint: 'presetMint' };
+  var PRESET_KEYS = { classic: 'presetClassic', blur: 'presetBlur', glass: 'presetGlass', red: 'presetRed', green: 'presetGreen', yellow: 'presetYellow', violet: 'presetViolet', pink: 'presetPink', light: 'presetLight', navy: 'presetNavy', mint: 'presetMint', ice: 'presetIce', xmas: 'presetXmas', snownight: 'presetSnow' };
   function presetLabel(id) { return t(PRESET_KEYS[id] || id); }
   function refreshPresetLabels() { qAll('.dsb').forEach(function (b) { var lbl = presetLabel(b.dataset.p); b.textContent = lbl; b.title = lbl; }); }
   var TXT_COLORS = ['#ffffff', '#ff4d4d', '#ff9f1a', '#ffd60a', '#3ddc84', '#4dd2ff', '#b18cff', '#ff7ac8', '#111114'];
@@ -2293,6 +2613,8 @@
       r.setProperty('--bgimg', 'none');
     }
     var useBlur = D.mode === 'blur';
+    var pd = PRESETS.filter(function (p) { return p.id === D.preset; })[0];
+    if (pd && pd.deco && !useBlur && !useImg) island.dataset.deco = pd.deco; else delete island.dataset.deco;
     island.classList.toggle('blurbg', useBlur);
     r.setProperty('--bb', D.bblur + 'px');
     if (blurWas !== useBlur) { blurWas = useBlur; window.api.blurActive(useBlur); }
@@ -2322,6 +2644,7 @@
     var c = hexRgb(p.color);
     b.style.background = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(p.alpha / 100, 0.5) + ')';
     b.style.color = p.txt;
+    if (p.prev) { b.style.background = p.prev; b.classList.add('deco'); }
     b.addEventListener('click', function () {
       D.preset = p.id; D.mode = p.mode || 'color'; D.color = p.color; D.alpha = p.alpha; D.txt = p.txt; changed();
     });
@@ -2375,8 +2698,512 @@
     position: 'center', size: 'medium', greeting: '',
     tabOrder: ['home', 'timer', 'focus', 'day', 'apps', 'notes', 'game', 'design', 'custom'], tabHidden: [], dragLock: false,
     homeOrder: ['clock', 'app', 'media'], homeHidden: [],
-    scale: null, radius: 18, outline: false, shadow: 45, font: 'system', clip: true
+    scale: null, radius: 18, outline: false, shadow: 45, font: 'system', clip: true, anim: 'smooth', sky: true, edgePeek: true, keysPop: true, wxIsland: false, evDev: true, evVol: true, evNet: true, evRem: true, evDl: true, priv: true
   };
+  // ---------- Небо: где сейчас солнце или луна ----------
+  // Восход и закат считаются по дате для средней полосы (широта ~55°), полдень ~12:30 по местному времени.
+  // Днём солнце идёт по дуге слева направо (утром у левого края, вечером у правого), ночью так же — луна.
+  function skyTimes(d) {
+    var start = new Date(d.getFullYear(), 0, 0), n = Math.floor((d - start) / 864e5);
+    var decl = 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365) * Math.PI / 180, lat = 55 * Math.PI / 180;
+    var x = -Math.tan(lat) * Math.tan(decl); x = Math.max(-1, Math.min(1, x));
+    var len = 2 * Math.acos(x) * 180 / Math.PI / 15; // часов светлого времени
+    return { rise: 12.5 - len / 2, set: 12.5 + len / 2 };
+  }
+  function skyTick() {
+    var sky = $('sky'); if (!sky) return;
+    var on = C.sky !== false; island.dataset.sky = on ? 'on' : 'off';
+    if (!on) return;
+    var d = new Date(), h = d.getHours() + d.getMinutes() / 60, st = skyTimes(d), day = h >= st.rise && h < st.set, f;
+    if (day) f = (h - st.rise) / (st.set - st.rise);
+    else { var nl = 24 - (st.set - st.rise); f = ((h - st.set + 24) % 24) / nl; }
+    f = Math.max(0, Math.min(1, f));
+    var el = Math.sin(Math.PI * f);
+    sky.style.setProperty('--sx', (7 + f * 86).toFixed(2) + '%');
+    sky.style.setProperty('--sy', (27 - el * 19).toFixed(1) + 'px');
+    sky.style.setProperty('--vy', (7 + f * 86).toFixed(2) + '%');
+    sky.style.setProperty('--vxl', (10 + el * 18).toFixed(1) + 'px');
+    sky.style.setProperty('--vxr', (32 - el * 18).toFixed(1) + 'px');
+    var dim = sky.classList.contains('dim');
+    sky.className = (day ? 'day' : 'night') + (day && (f < 0.1 || f > 0.9) ? ' low' : '') + (dim ? ' dim' : '');
+  }
+  setInterval(function () { try { skyTick(); } catch (e) {} }, 60000);
+  try { skyTick(); } catch (e) {}
+  // ---------- Погода на острове ----------
+  (function wxBuild() {
+    var box = $('wxl'); if (!box) return; var h = '', r = function (a, b) { return a + Math.random() * (b - a); };
+    for (var i = 0; i < 16; i++) h += '<i style="--x:' + r(2, 98).toFixed(1) + '%;--sp:' + r(.75, 1.3).toFixed(2) + ';--dl:-' + r(0, 3).toFixed(2) + 's;--drift:' + r(-6, 8).toFixed(1) + 'px"></i>';
+    for (var j = 0; j < 3; j++) h += '<b style="--y:' + [1, 9, 17][j] + 'px;--w:' + [46, 38, 52][j] + 'px;--d:' + [38, 52, 45][j] + 's;--dl:-' + [4, 22, 37][j] + 's"></b>';
+    for (var k = 0; k < 3; k++) h += '<s style="--y:' + [8, 18, 26][k] + 'px;--d:' + [1.6, 2.1, 1.8][k] + 's;--dl:-' + [.2, 1.1, .7][k] + 's"></s>';
+    box.innerHTML = h + '<u></u>';
+  })();
+  var WX_KIND = function (c) {
+    if ([95, 96, 99].indexOf(c) >= 0) return 'storm cloud';
+    if ([71, 73, 75, 77, 85, 86].indexOf(c) >= 0) return 'snow cloud' + ([75, 86].indexOf(c) >= 0 ? ' heavy' : '');
+    if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].indexOf(c) >= 0) return 'rain cloud' + ([65, 82].indexOf(c) >= 0 ? ' heavy' : '');
+    if ([45, 48].indexOf(c) >= 0) return 'fog cloud';
+    if ([2, 3].indexOf(c) >= 0) return 'cloud';
+    return '';
+  };
+  function wxTick() {
+    var box = $('wxl'), sky = $('sky'); if (!box) return;
+    if (C.wxIsland !== true) { island.dataset.wx = 'off'; if (sky) sky.classList.remove('dim'); return; }
+    try {
+      window.api.weather().then(function (w) {
+        if (C.wxIsland !== true) return;
+        if (!w || !w.ok) { island.dataset.wx = 'off'; return; }
+        var k = WX_KIND(Number(w.code)); if (Number(w.wind) >= 25) k += ' windy';
+        box.className = k.trim(); island.dataset.wx = k.trim() ? 'on' : 'off';
+        if (sky) sky.classList.toggle('dim', Number(w.code) >= 3 && Number(w.code) !== 77);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  setInterval(function () { try { wxTick(); } catch (e) {} }, 10 * 60000);
+  // ================= Живые события =================
+  // Короткое сообщение на острове: обычный остров — всплывашка (с полоской, если есть число), у стены — мини-анимация в полоске.
+  function evShow(o) {
+    if (island.classList.contains('gone')) return;
+    if (island.dataset.dock) { kfxShow(o.kind || 'ev', o.pic ? 'pic:' + o.pic : o.ic, o.short != null ? String(o.short) : '', true); return; }
+    popPic = o.pic || '';
+    showPopup(o.pic ? o.text : o.ic + ' ' + o.text, o.ms || 2200, !!o.force, false, '', o.bar, o.color);
+  }
+  function netFmt(b) {
+    var en = LANG === 'en', mb = b / 1048576;
+    if (mb >= 100) return Math.round(mb) + (en ? ' MB/s' : ' МБ/с');
+    if (mb >= 1) return mb.toFixed(1).replace('.', en ? '.' : ',') + (en ? ' MB/s' : ' МБ/с');
+    return Math.round(b / 1024) + (en ? ' KB/s' : ' КБ/с');
+  }
+  function devShort(n) { var m = /\(([^)]+)\)\s*$/.exec(n || ''); return (m ? m[1] : (n || '')).replace(/\s+/g, ' ').trim(); }
+  function devIcon(n) {
+    var x = (n || '').toLowerCase();
+    if (/headphone|headset|наушник|гарнитур|airpods|buds|earphone|hands-free/.test(x)) return '🎧';
+    if (/speaker|динамик|колонк|jbl|marshall|soundbar|boombox/.test(x)) return '🔊';
+    if (/hdmi|display|монитор|tv|телевиз/.test(x)) return '🖥';
+    return '🔈';
+  }
+  var volAt = 0;
+  try {
+    window.api.onEv(function (d) {
+      if (!d || !d.kind) return;
+      var en = LANG === 'en';
+      if (d.kind === 'vol' && C.evVol !== false) {
+        var v = d.mute ? 0 : d.v, ic = d.mute || v === 0 ? '🔇' : v < 34 ? '🔈' : v < 67 ? '🔉' : '🔊';
+        volAt = Date.now();
+        evShow({ kind: 'vol', ic: ic, text: d.mute ? (en ? 'Muted' : 'Звук выключен') : (v + '%'), short: d.mute ? '×' : v, bar: v, ms: 1400 });
+      } else if (d.kind === 'bri' && C.evVol !== false) {
+        evShow({ kind: 'bri', ic: '☀️', text: d.v + '%', short: d.v, bar: d.v, color: '#ffd23f', ms: 1400 });
+      } else if (d.kind === 'audio' && C.evDev !== false) {
+        var nm = devShort(d.name), ic2 = devIcon(d.name);
+        if (!nm) return;
+        evShow({ kind: 'dev', ic: ic2, text: nm, short: '', ms: 3000 });
+        // заряд наушников — если Windows его знает (обновляется не сразу, поэтому спрашиваем чуть позже)
+        if (ic2 === '🎧') setTimeout(function () {
+          try {
+            window.api.devBatt().then(function (list) {
+              var low = nm.toLowerCase(), hit = (list || []).filter(function (b) { var bn = String(b.name || '').toLowerCase(); return bn && (low.indexOf(bn) >= 0 || bn.indexOf(low) >= 0); })[0];
+              if (hit && hit.pct > 0) evShow({ kind: 'dev', ic: '🎧', text: nm + ' · ' + hit.pct + '%', short: hit.pct, bar: hit.pct, color: hit.pct <= 20 ? '#ff5a4e' : '#34c759', ms: 3000 });
+            }).catch(function () {});
+          } catch (e) {}
+        }, 2500);
+      } else if (d.kind === 'drive' && C.evDev !== false) {
+        var lb = d.label ? ' · ' + d.label : '';
+        if (d.add) evShow({ kind: 'dev', ic: '💾', text: (en ? 'USB drive ' : 'Флешка ') + d.d + lb + (d.gb ? ' · ' + d.gb + (en ? ' GB' : ' ГБ') : ''), short: d.d, ms: 3000 });
+        else evShow({ kind: 'dev', ic: '💾', text: (en ? 'USB drive ' : 'Флешка ') + d.d + (en ? ' removed' : ' извлечена'), short: '⏏', ms: 2200 });
+      } else if (d.kind === 'net') {
+        NET.rx = d.rx || 0; NET.tx = d.tx || 0;
+        var was = NET.show;
+        if (C.evNet === false) NET.show = false;
+        else if (NET.rx >= 1.5 * 1048576) { NET.hi++; NET.lo = 0; if (NET.hi >= 2) NET.show = true; }
+        else if (NET.rx < 300 * 1024) { NET.lo++; NET.hi = 0; if (NET.lo >= 4) NET.show = false; }
+        if (NET.show || was !== NET.show) draw();
+      }
+    });
+  } catch (e) {}
+
+  // ---------- Микрофон и камера, загрузки (браузер и Steam) ----------
+  function steamOn() { return C.evDl !== false && DLS.steam && DLS.steam.length > 0; }
+  // общий процент по всем загрузкам Steam (-1 — Steam не сказал, сколько всего)
+  function steamPct() {
+    var k = (DLS.steam || []).filter(function (x) { return x.p >= 0; });
+    if (!k.length) return -1;
+    var tw = 0, sm = 0; k.forEach(function (x) { var w = x.t > 0 ? x.t : 1; tw += w; sm += x.p * w; });
+    return Math.floor(sm / tw);
+  }
+  function privOn() { return C.priv !== false && (MIC.mute === true || PRIV.mic.length > 0 || PRIV.cam.length > 0); }
+  function drawPriv() {
+    var on = privOn() && !CALL.on;
+    $('cm').hidden = !on;
+    if (on) { $('cmMo').hidden = MIC.mute !== true; $('cmMic').hidden = !PRIV.mic.length; $('cmCam').hidden = !PRIV.cam.length; }
+    // кнопка микрофона в шапке
+    var mb = $('micBtn');
+    if (mb) { mb.hidden = MIC.mute === null; mb.classList.toggle('mute', MIC.mute === true); picSet($('micBtnIc'), MIC.mute ? 'micoff' : 'mic'); }
+    // строка на главной: кто слушает микрофон / держит камеру
+    var hs = $('hstat'), en = LANG === 'en', show = C.priv !== false && (PRIV.mic.length || PRIV.cam.length || MIC.mute === true);
+    var key = show ? (MIC.mute ? 1 : 0) + '|' + PRIV.mic.join(',') + '|' + PRIV.cam.join(',') : '';
+    if (hs.dataset.k !== key) {
+      hs.dataset.k = key; hs.innerHTML = ''; hs.hidden = !show;
+      if (show) {
+        var parts = [];
+        if (MIC.mute) { hs.appendChild(picEl('micoff', 'mo')); parts.push(en ? 'Mic is muted' : 'Микрофон выключен'); }
+        if (PRIV.mic.length) { hs.appendChild(picEl('mic', 'pm')); parts.push((en ? 'Mic: ' : 'Микрофон: ') + PRIV.mic.join(', ')); }
+        if (PRIV.cam.length) { hs.appendChild(picEl('cam', 'pc')); parts.push((en ? 'Camera: ' : 'Камера: ') + PRIV.cam.join(', ')); }
+        var tx = document.createElement('span'); tx.className = 't'; tx.textContent = parts.join(' · '); hs.appendChild(tx);
+      }
+      homeExtra();
+    }
+  }
+  function dockInd() {
+    var el = $('dvInd'); if (!el) return;
+    var pv = privOn(), dl = steamOn() || (DL && DL.items && DL.items.length > 0), k = '';
+    if (pv) k += (MIC.mute ? 'M' : '') + (PRIV.mic.length ? 'm' : '') + (PRIV.cam.length ? 'c' : '');
+    var dtx = '';
+    if (dl) { var sp = steamOn() && !(DL && DL.items && DL.items.length) ? steamPct() : -1; dtx = sp >= 0 ? sp + '%' : '↓'; }
+    k += '|' + dtx;
+    if (el.dataset.k === k) return;
+    el.dataset.k = k; el.innerHTML = ''; el.hidden = k === '|';
+    if (pv && MIC.mute) el.appendChild(picEl('micoff', 'mo'));
+    if (pv && PRIV.mic.length) el.appendChild(picEl('mic', 'pm'));
+    if (pv && PRIV.cam.length) el.appendChild(picEl('cam', 'pc'));
+    if (dtx) {
+      // у стены — такой же кружок, как у часов: для Steam заполняется по процентам, у браузера крутится
+      var d = document.createElement('span'); d.className = 'dl';
+      var rg = document.createElement('span'); rg.className = 'dlr' + (dtx !== '↓' ? ' prog' : '');
+      rg.innerHTML = '<svg viewBox="0 0 20 20"><circle class="bg" cx="10" cy="10" r="7.5"/><circle class="fg" cx="10" cy="10" r="7.5"/><path class="ar" d="M10 6.3v6.2M7.4 10 10 12.6 12.6 10"/></svg>';
+      if (dtx !== '↓') rg.style.setProperty('--do', (47.12 * (1 - parseInt(dtx, 10) / 100)).toFixed(2));
+      d.appendChild(rg);
+      if (dtx !== '↓') { var tx = document.createElement('span'); tx.textContent = dtx; d.appendChild(tx); }
+      el.appendChild(d);
+    }
+  }
+  // дополнительная высота главной под строку «микрофон/камера» и полку
+  function homeExtra() {
+    var hx = 0;
+    if (!$('hstat').hidden) hx += 30;
+    if (!$('shelf').hidden) hx += 62;
+    island.style.setProperty('--hx', hx + 'px');
+  }
+  function privName(n) {
+    var x = String(n || ''), k = x.toLowerCase();
+    var map = { discord: 'Discord', telegram: 'Telegram', zoom: 'Zoom', 'ms-teams': 'Teams', teams: 'Teams', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', browser: LANG === 'en' ? 'Yandex Browser' : 'Яндекс Браузер', obs64: 'OBS', obs: 'OBS', skype: 'Skype', steam: 'Steam', steamwebhelper: 'Steam', windowscamera: LANG === 'en' ? 'Camera' : 'Камера', opera: 'Opera', whatsapp: 'WhatsApp', viber: 'Viber' };
+    return map[k] || (x.charAt(0).toUpperCase() + x.slice(1));
+  }
+  try {
+    window.api.onEv(function (d) {
+      if (!d || !d.kind) return;
+      var en = LANG === 'en';
+      if (d.kind === 'mic') {
+        var was = MIC.mute; MIC.mute = !!d.mute;
+        if (!d.init && was !== null && was !== MIC.mute) evShow({ kind: 'mic', pic: MIC.mute ? 'micoff' : 'mic', text: MIC.mute ? (en ? 'Microphone muted' : 'Микрофон выключен') : (en ? 'Microphone on' : 'Микрофон включён'), short: MIC.mute ? 'off' : 'on', ms: 1700, force: true });
+        draw();
+      } else if (d.kind === 'priv') {
+        var mic = (d.mic || []).map(privName), cam = (d.cam || []).map(privName);
+        var newMic = mic.filter(function (x) { return PRIV.mic.indexOf(x) < 0; }), newCam = cam.filter(function (x) { return PRIV.cam.indexOf(x) < 0; });
+        var first = !PRIV.seen; PRIV = { mic: mic, cam: cam, seen: true };
+        if (!first && C.priv !== false) {
+          if (newCam.length) evShow({ kind: 'cam', pic: 'cam', text: newCam.join(', ') + (en ? ' turned on the camera' : ' включил камеру'), short: en ? 'cam' : 'кам', ms: 2600 });
+          else if (newMic.length) evShow({ kind: 'mic', pic: 'mic', text: newMic.join(', ') + (en ? ' is using the mic' : ' слушает микрофон'), short: en ? 'mic' : 'мик', ms: 2600 });
+        }
+        draw();
+      } else if (d.kind === 'steam') {
+        DLS.steam = d.items || []; drawDl(); draw();
+      } else if (d.kind === 'steamDone' && C.evDl !== false) {
+        DLS.steam = []; dlDoneAt = Date.now(); dlDoneName = d.n; drawDl();
+        setTimeout(function () { drawDl(); draw(); }, 3100);
+        evShow({ kind: 'dl', pic: 'pad', text: (en ? 'Steam: ' : 'Steam: ') + d.n + (en ? ' is ready' : ' загружена'), short: en ? 'done' : 'готово', bar: 100, color: '#34d27b', ms: 3500 });
+      }
+    });
+  } catch (e) {}
+  if ($('micBtn')) $('micBtn').addEventListener('click', function (e) { e.stopPropagation(); window.api.micToggle(); });
+
+  // ---------- Полка для файлов ----------
+  function shelfRender() {
+    var box = $('shelf'), list = $('shl'), en = LANG === 'en';
+    box.hidden = !SHELF.length;
+    $('shTtl').textContent = (en ? 'Shelf · ' : 'Полка · ') + SHELF.length;
+    $('shClr').textContent = en ? 'Clear' : 'Очистить';
+    list.innerHTML = '';
+    SHELF.forEach(function (f) {
+      var it = document.createElement('div'); it.className = 'shf' + (f.ok ? '' : ' miss');
+      it.title = f.ok ? (f.p + (en ? '\nDrag it anywhere · double-click to open' : '\nПеретащи куда нужно · двойной клик — открыть')) : (en ? 'File was moved or deleted' : 'Файл перемещён или удалён');
+      if (f.ic) { var im = document.createElement('img'); im.src = f.ic; im.alt = ''; im.draggable = false; it.appendChild(im); } else it.appendChild(picEl('file'));
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = f.n; it.appendChild(n);
+      var rm = document.createElement('button'); rm.className = 'rm'; rm.textContent = '✕'; rm.title = en ? 'Remove from shelf' : 'Убрать с полки';
+      rm.addEventListener('click', function (e) { e.stopPropagation(); window.api.shelfRemove(f.p).then(function (r) { SHELF = r || []; shelfRender(); draw(); }); });
+      it.appendChild(rm);
+      if (f.ok) {
+        it.draggable = true;
+        it.addEventListener('dragstart', function (e) { e.preventDefault(); window.api.shelfDrag(f.p); });
+        it.addEventListener('dblclick', function () { window.api.shelfOpen(f.p); });
+        it.addEventListener('contextmenu', function (e) { e.preventDefault(); window.api.shelfShow(f.p); });
+      }
+      list.appendChild(it);
+    });
+    homeExtra();
+  }
+  if ($('shClr')) $('shClr').addEventListener('click', function () { window.api.shelfClear().then(function () { SHELF = []; shelfRender(); draw(); }); });
+  try { window.api.shelfGet().then(function (r) { SHELF = r || []; shelfRender(); }).catch(function () {}); } catch (e) {}
+  // проверяем, не пропали ли файлы, когда открывают главную
+  var shelfRefAt = 0;
+  function shelfRefresh() { if (!SHELF.length || Date.now() - shelfRefAt < 5000) return; shelfRefAt = Date.now(); try { window.api.shelfGet().then(function (r) { SHELF = r || []; shelfRender(); }); } catch (e) {} }
+  // Перетаскивание файла на остров
+  function dragHasFiles(e) { try { return Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; } catch (x) { return false; } }
+  function dropOff() { clearTimeout(DROP.t); if (DROP.on) { DROP.on = false; syncMouse(); } }
+  document.addEventListener('dragenter', function (e) {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault(); clearTimeout(DROP.t); DROP.t = setTimeout(dropOff, 450);
+    if (!DROP.on) { DROP.on = true; $('dropT').textContent = LANG === 'en' ? 'Drop it — I\'ll keep it on the shelf' : 'Отпусти — положу на полку'; $('dropS').textContent = LANG === 'en' ? 'Then drag it from here anywhere' : 'Потом перетащишь его отсюда куда нужно'; syncMouse(); }
+  }, true);
+  document.addEventListener('dragover', function (e) {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) {}
+    clearTimeout(DROP.t); DROP.t = setTimeout(dropOff, 450);
+    if (!DROP.on) { DROP.on = true; syncMouse(); }
+  }, true);
+  document.addEventListener('drop', function (e) {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault(); dropOff();
+    var paths = [];
+    try { Array.prototype.forEach.call(e.dataTransfer.files || [], function (f) { var p = window.api.filePath(f); if (p) paths.push(p); }); } catch (x) {}
+    if (!paths.length) { try { paths = window.api.dropPaths(); } catch (x) {} }
+    if (!paths.length) return;
+    window.api.shelfAdd(paths).then(function (r) {
+      SHELF = r || []; shelfRender();
+      var en = LANG === 'en', n = paths.length;
+      evShow({ kind: 'shelf', pic: 'shelf', text: en ? (n > 1 ? n + ' files on the shelf' : 'On the shelf: ' + paths[0].split(/[\\/]/).pop()) : (n > 1 ? 'На полке: ' + n + ' файла' : 'На полке: ' + paths[0].split(/[\\/]/).pop()), short: '+' + n, ms: 2200, force: true });
+    }).catch(function () {});
+  }, true);
+
+  // ---------- Быстрая панель: калькулятор, валюты, перевод ----------
+  var FXR = null, fxrAt = 0;
+  function loadRates() { if (!LIC.pro) return; if (Date.now() - fxrAt < 600000 && FXR && !FXR.pro) return; fxrAt = Date.now(); try { window.api.fxRates().then(function (r) { if (r && r.r) { FXR = r; if (QK.on && QK.kind === 'calc') qkCalc(); } }).catch(function () {}); } catch (e) {} }
+  // валюты: код → слова, по которым её узнаём (начало слова) и символы
+  var CUR = {
+    USD: ['usd', 'долл', 'бакс', 'dollar', 'buck', '$'], EUR: ['eur', 'евро', 'euro', '€'], RUB: ['rub', 'rur', 'руб', 'р', '₽', 'ruble', 'rouble'],
+    UAH: ['uah', 'грн', 'гривн', 'hryvn', '₴'], KZT: ['kzt', 'тенге', 'тг', 'tenge', '₸'], BYN: ['byn', 'бел', 'бун'], CNY: ['cny', 'rmb', 'юан', 'yuan', '¥'],
+    GBP: ['gbp', 'фунт', 'pound', '£'], JPY: ['jpy', 'иен', 'йен', 'yen'], TRY: ['try', 'лир', 'lira', '₺'], GEL: ['gel', 'лари', 'lari', '₾'], AMD: ['amd', 'драм', 'dram'],
+    UZS: ['uzs', 'сум', 'sum'], KGS: ['kgs', 'сом', 'som'], PLN: ['pln', 'злот', 'zlot'], AED: ['aed', 'дирх', 'dirham'], THB: ['thb', 'бат', 'baht'], INR: ['inr', 'рупи', 'rupee', '₹'], KRW: ['krw', 'вон', 'won', '₩'], CHF: ['chf', 'франк', 'franc']
+  };
+  function curOf(w) {
+    w = w.toLowerCase();
+    for (var k in CUR) {
+      var l = CUR[k];
+      for (var i = 0; i < l.length; i++) {
+        var x = l[i];
+        if (w === x || w === k.toLowerCase()) return k;
+        if (x.length >= 3 && w.indexOf(x) === 0) return k;
+      }
+    }
+    return '';
+  }
+  // калькулятор без eval: + − × ÷ ^ скобки, проценты (200+15% = 230), запятая как дробная часть
+  function calcEval(src) {
+    var s = String(src).toLowerCase().replace(/\s+/g, '').replace(/×|х(?=\d|\()/g, '*').replace(/÷|:/g, '/').replace(/−|–/g, '-').replace(/\*\*/g, '^');
+    s = s.replace(/(\d),(\d)/g, '$1.$2');
+    if (!s || /[^0-9.+\-*/^()%]/.test(s)) return null;
+    var i = 0;
+    function num() { var m = /^\d*\.?\d+(e[+-]?\d+)?/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]); }
+    function atom() {
+      var c = s[i];
+      if (c === '-') { i++; return -atom(); }
+      if (c === '+') { i++; return atom(); }
+      if (c === '(') { i++; var v = expr(); if (s[i] !== ')') throw 0; i++; return v; }
+      return num();
+    }
+    function pw() { var b = atom(); if (s[i] === '^') { i++; return Math.pow(b, pw()); } return b; }
+    function pct() { var v = pw(); while (s[i] === '%') { i++; v = { pct: v }; } return v; }
+    function val(v) { return typeof v === 'object' ? v.pct / 100 : v; }
+    function term() {
+      var v = val(pct());
+      while (s[i] === '*' || s[i] === '/') { var op = s[i++], r = val(pct()); v = op === '*' ? v * r : v / r; }
+      return v;
+    }
+    function expr() {
+      var v = term();
+      while (s[i] === '+' || s[i] === '-') {
+        var op = s[i++], st = i, r = pct();
+        // «200 + 15%» — это 200 плюс 15% от 200
+        if (typeof r === 'object' && (s[i] === undefined || s[i] === ')' || s[i] === '+' || s[i] === '-')) r = v * r.pct / 100;
+        else { i = st; r = term(); }
+        v = op === '+' ? v + r : v - r;
+      }
+      return v;
+    }
+    try { var v = expr(); if (i !== s.length || !isFinite(v)) return null; return v; } catch (e) { return null; }
+  }
+  function fmtNum(v, cur) {
+    var a = Math.abs(v), d = cur ? 2 : (a >= 1e6 ? 2 : a >= 1 ? 6 : 10);
+    var t = Number(v.toFixed(Math.min(10, d))).toLocaleString(LANG === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: cur ? 2 : 8 });
+    return t;
+  }
+  var CUR_SIGN = { USD: '$', EUR: '€', RUB: '₽', UAH: '₴', KZT: '₸', GBP: '£', JPY: '¥', CNY: '¥', TRY: '₺', GEL: '₾', INR: '₹', KRW: '₩' };
+  function curFmt(v, k) { return fmtNum(v, true) + ' ' + (CUR_SIGN[k] || k); }
+  // «150 usd», «$100», «100 евро в руб», «5000 руб в доллары», «2*15 usd»
+  function convParse(q) {
+    var m = /^(.*?)\s*(?:\s(?:в|во|to|in)\s|->|→|=)\s*([^\d\s]+)\s*$/i.exec(q), to = '';
+    if (m) { to = curOf(m[2].replace(/[.,!?]+$/, '')); if (!to) return null; q = m[1]; }
+    var w = /([a-zа-яё]+|[$€₽£¥₴₸₺₾₹₩])/i.exec(q);
+    if (!w) return null;
+    var from = curOf(w[1]); if (!from) return null;
+    var amt = calcEval(q.replace(w[0], ' ').replace(/[a-zа-яё.]+$/i, '').trim() || '1');
+    if (amt === null) return null;
+    return { amt: amt, from: from, to: to };
+  }
+  function qkCalc() {
+    var q = $('qkIn').value.trim(), res = $('qkRes'), en = LANG === 'en';
+    res.className = 'qkres'; QK.res = '';
+    if (!q) { res.textContent = ''; $('qkHint').textContent = en ? 'Type an example or an amount with a currency' : 'Пример или сумма с валютой'; $('qkCopy').hidden = true; qkSize(); return; }
+    var c = convParse(q);
+    if (c) {
+      if (!LIC.pro || (FXR && FXR.pro)) { res.className = 'qkres err'; res.textContent = en ? 'Exchange rates are in Pro. Plain math works for everyone.' : 'Курсы валют — в Pro. Обычные примеры считаются и без него.'; $('qkHint').textContent = ''; $('qkCopy').hidden = true; qkSize(); return; }
+      if (!FXR || !FXR.r) { loadRates(); res.className = 'qkres err'; res.textContent = en ? 'Loading exchange rates…' : 'Загружаю курсы валют…'; $('qkCopy').hidden = true; qkSize(); return; }
+      var R = FXR.r, usd = c.amt / (R[c.from] || 1);
+      var tos = c.to ? [c.to] : (c.from === 'RUB' ? ['USD', 'EUR'] : (en ? (c.from === 'USD' ? ['EUR', 'RUB'] : ['USD', 'RUB']) : (c.from === 'USD' ? ['RUB', 'EUR'] : ['RUB', 'USD'])));
+      tos = tos.filter(function (k) { return R[k]; });
+      if (!tos.length) { res.className = 'qkres err'; res.textContent = en ? 'Unknown currency' : 'Не знаю такую валюту'; qkSize(); return; }
+      var main = usd * R[tos[0]];
+      QK.res = fmtNum(main, true);
+      res.textContent = curFmt(main, tos[0]);
+      if (tos[1]) { var sb = document.createElement('span'); sb.className = 'sub'; sb.textContent = '= ' + curFmt(usd * R[tos[1]], tos[1]); res.appendChild(sb); }
+      var d = new Date(FXR.at || Date.now());
+      $('qkHint').textContent = curFmt(c.amt, c.from) + (en ? ' · rate of ' : ' · курс на ') + p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    } else {
+      var v = calcEval(q);
+      if (v === null) { res.className = 'qkres err'; res.textContent = en ? 'Can\'t count that yet: try 24*7, 15% or 150 usd' : 'Не понимаю: попробуй 24*7, 200+15% или 150 usd'; $('qkHint').textContent = ''; $('qkCopy').hidden = true; qkSize(); return; }
+      QK.res = fmtNum(v, false); res.textContent = '= ' + QK.res;
+      $('qkHint').textContent = en ? 'Enter — copy · Esc — close' : 'Enter — скопировать · Esc — закрыть';
+    }
+    $('qkCopy').hidden = !QK.res; qkSize();
+  }
+  function qkFt() { $('qkl').querySelector('.qkft').style.display = (!$('qkHint').textContent && $('qkCopy').hidden) ? 'none' : ''; }
+  function qkSize() {
+    var l = $('qkl'); if (!QK.on) return;
+    qkFt(); var ftOn = l.querySelector('.qkft').style.display !== 'none';
+    // высота по содержимому: шапка + поле/исходный текст + результат + низ
+    var h = 12 + 20 + 6, en = LANG === 'en';
+    if (!$('qkIn').hidden) h += 32 + 6;
+    if (!$('qkSrc').hidden) h += Math.min(32, $('qkSrc').scrollHeight) + 6;
+    var r = $('qkRes'); r.style.maxHeight = '';
+    var rh = Math.min(170, r.scrollHeight || 0); r.style.maxHeight = rh + 'px';
+    h += rh + (ftOn ? 6 + 22 : 0) + 12 + 4;
+    island.style.setProperty('--qkh', Math.max(84, Math.min(330, h)) + 'px');
+  }
+  function qkOpen(d) {
+    var en = LANG === 'en';
+    clearTimeout(QK.timer);
+    QK.on = true; QK.kind = d.kind; QK.res = ''; $('qkRes').title = '';
+    var calc = d.kind === 'calc';
+    picSet($('qkIc'), calc ? 'calc' : 'tr');
+    $('qkIn').hidden = !calc; $('qkSrc').hidden = true; $('qkCopy').hidden = true;
+    $('qkCopyT').textContent = qkCopyLbl(); $('qkCopy').classList.toggle('acc', !calc);
+    if (calc) {
+      $('qkTtl').textContent = en ? 'Calculator & currency' : 'Калькулятор и валюты';
+      $('qkIn').placeholder = en ? '24*7 · 200+15% · 150 usd · 100 eur to rub' : '24*7 · 200+15% · 150 usd · 100 евро в руб';
+      loadRates(); qkCalc(); QK.typed = Date.now(); qkIdle();
+      setTimeout(function () { try { window.api.focusWin(); $('qkIn').focus(); $('qkIn').select(); } catch (e) {} }, 60);
+    } else {
+      var res = $('qkRes'); res.className = 'qkres sm';
+      $('qkTtl').textContent = en ? 'Translation' : 'Перевод';
+      if (d.loading) { res.innerHTML = '<span class="qkdots"><i></i><i></i><i></i></span>'; $('qkHint').textContent = en ? 'Copying the selected text…' : 'Беру выделенный текст…'; }
+      else if (d.err) {
+        res.className = 'qkres err';
+        res.textContent = d.err === 'pro' ? (en ? 'Translation is in Pro — get a key in the bot @IslandForWindowsBot' : 'Перевод — в Pro. Ключ можно взять в боте @IslandForWindowsBot')
+          : d.err === 'nosel' ? (en ? 'Select text in any app and press Ctrl+Alt+L' : 'Выдели текст в любой программе и нажми Ctrl+Alt+L')
+          : d.err === 'nobridge' ? (en ? 'Translation is not ready yet — restart the island' : 'Перевод пока недоступен — перезапусти остров')
+          : (en ? 'No connection to the translator' : 'Нет связи с переводчиком');
+        $('qkHint').textContent = '';
+        if (d.src) { $('qkSrc').hidden = false; $('qkSrc').textContent = d.src; }
+      } else {
+        $('qkSrc').hidden = false; $('qkSrc').textContent = d.src;
+        res.textContent = d.res; QK.res = d.res; res.title = en ? 'Click to copy' : 'Нажми, чтобы скопировать';
+        var L2 = { ru: 'RU', en: 'EN', uk: 'UK', de: 'DE', fr: 'FR', es: 'ES', it: 'IT', zh: 'ZH', 'zh-CN': 'ZH', ja: 'JA', ko: 'KO', tr: 'TR', pl: 'PL', kk: 'KK', be: 'BE' };
+        $('qkTtl').textContent = (en ? 'Translation · ' : 'Перевод · ') + (L2[d.from] || String(d.from || '?').toUpperCase()) + ' → ' + (L2[d.to] || String(d.to).toUpperCase());
+        $('qkHint').textContent = d.fromClip ? (en ? 'Text from the clipboard' : 'Текст из буфера обмена') : (en ? 'Google Translate' : 'Google Переводчик');
+        $('qkCopy').hidden = !d.res;
+      }
+      // перевод закрывается сам, если мышь не на нём
+      QK.timer = setTimeout(function autoClose() { if (over) { QK.timer = setTimeout(autoClose, 3000); return; } qkClose(); }, d.loading ? 12000 : 25000);
+    }
+    try { window.api.quickState(true); } catch (e) {}
+    syncMouse(); qkSize();
+    // пока остров расширяется до 380px, текст переносится иначе — меряем высоту ещё раз, когда ширина устоится
+    setTimeout(qkSize, 300); setTimeout(qkSize, 650);
+  }
+  function qkClose() {
+    if (!QK.on) return;
+    clearTimeout(QK.timer);
+    QK.on = false;
+    if (QK.kind === 'calc') { try { $('qkIn').blur(); } catch (e) {} }
+    try { window.api.quickState(false); } catch (e) {}
+    syncMouse();
+  }
+  function qkCopyLbl() { var en = LANG === 'en'; return QK.kind === 'tr' ? (en ? 'Copy translation' : 'Копировать перевод') : (en ? 'Copy' : 'Копировать'); }
+  function qkCopy() {
+    if (!QK.res) return;
+    window.api.quickCopy(QK.res);
+    var b = $('qkCopy'), en = LANG === 'en';
+    $('qkCopyT').textContent = en ? 'Copied' : 'Скопировано'; b.classList.add('ok');
+    clearTimeout(b._t); b._t = setTimeout(function () { $('qkCopyT').textContent = qkCopyLbl(); b.classList.remove('ok'); }, 1600);
+    // перевод скопировали — даём ещё время, чтобы вставить, и не закрываем сразу
+    if (QK.kind === 'tr') { clearTimeout(QK.timer); QK.timer = setTimeout(function () { if (!over) qkClose(); }, 4000); }
+  }
+  try { window.api.onQuick(qkOpen); } catch (e) {}
+  // калькулятор сам закрывается через 40 с без ввода (если фокус не дошёл до острова, Esc туда не попадёт)
+  function qkIdle() { clearTimeout(QK.timer); QK.timer = setTimeout(function again() { if (over || document.activeElement === $('qkIn') && document.hasFocus() && Date.now() - QK.typed < 40000) { QK.timer = setTimeout(again, 5000); return; } qkClose(); }, 40000); }
+  $('qkIn').addEventListener('input', function () { QK.typed = Date.now(); qkIdle(); qkCalc(); });
+  $('qkIn').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); qkClose(); }
+    else if (e.key === 'Enter') { e.preventDefault(); qkCopy(); }
+  });
+  $('qkX').addEventListener('click', function (e) { e.stopPropagation(); qkClose(); });
+  $('qkCopy').addEventListener('click', function (e) { e.stopPropagation(); qkCopy(); });
+  $('qkRes').addEventListener('click', function (e) { if (QK.kind === 'tr' && QK.res) { e.stopPropagation(); qkCopy(); } });
+  document.addEventListener('keydown', function (e) { if (QK.on && e.key === 'Escape') qkClose(); });
+  // кликнули в другую программу — калькулятор закрывается
+  window.addEventListener('blur', function () { if (QK.on && QK.kind === 'calc') setTimeout(function () { if (!document.hasFocus()) qkClose(); }, 120); });
+
+  // ---------- Напоминание на главной: «Готово» / «+10 мин» ----------
+  var rmCur = null;
+  function rmBarDraw() {
+    var bar = $('rmbar'); if (!bar) return;
+    var best = null, now = Date.now();
+    if (C.evRem !== false) N.notes.forEach(function (n) { if (!n.done && n.due && n.due <= now + 60000 && now - n.due < 3 * 3600000 && (!best || n.due > best.due)) best = n; });
+    rmCur = best; bar.hidden = !best;
+    if (best) $('rmTxt').textContent = '🔔 ' + best.text;
+  }
+  if ($('rmDone')) $('rmDone').addEventListener('click', function () { if (!rmCur) return; rmCur.done = true; saveN(); rmBarDraw(); if (tab === 'notes') renderNotes(); draw(); });
+  if ($('rmSnz')) $('rmSnz').addEventListener('click', function () {
+    if (!rmCur) return; rmCur.due = Date.now() + 10 * 60000; rmCur.nd = false; rmCur.n30 = true; rmCur.n15 = true;
+    saveN(); rmBarDraw(); if (tab === 'notes') renderNotes(); showPopup(LANG === 'en' ? '⏰ Snoozed 10 min' : '⏰ Напомню через 10 минут', 2000, true); draw();
+  });
+
+  function evSettingsChanged() {
+    if (C.evNet === false) NET.show = false;
+    try { rmBarDraw(); } catch (e) {}
+    draw();
+  }
+
+  // ---------- Caps Lock и язык: короткая мини-анимация на острове ----------
+  var KEYS = null, kfxTimer = null;
+  function kfxShow(kind, ic, txt, force) {
+    var k = $('kfx'); if (!k || (C.keysPop === false && !force)) return;
+    if (island.classList.contains('gone') || (island.dataset.mode !== 'idle' && island.dataset.mode !== 'multi' && island.dataset.mode !== 'pop')) return;
+    var kic = k.querySelector('.kic');
+    if (String(ic).indexOf('pic:') === 0) { kic.textContent = ''; kic.appendChild(picEl(String(ic).slice(4))); } else kic.textContent = ic;
+    k.querySelector('.ktx').textContent = txt;
+    k.className = kind; void k.offsetWidth; k.className = kind + ' on';
+    clearTimeout(kfxTimer); kfxTimer = setTimeout(function () { k.className = ''; }, 1300);
+  }
+  try {
+    window.api.onKeys(function (d) {
+      if (!d) return;
+      var prev = KEYS; KEYS = { caps: !!d.caps, lang: String(d.lang || ''), w: d.w };
+      if (!prev) return; // первое сообщение — просто запоминаем, без анимации
+      var dock = !!island.dataset.dock;
+      if (KEYS.caps !== prev.caps) kfxShow('caps', '⇪', dock ? (KEYS.caps ? 'ABC' : 'abc') : (KEYS.caps ? 'CAPS' : 'caps'));
+      else if (KEYS.lang && prev.lang && KEYS.lang !== prev.lang && KEYS.w === prev.w) kfxShow('lang', '🌐', KEYS.lang);
+    });
+  } catch (e) {}
+  function applyAnim() { document.body.dataset.anim = C.anim === 'fast' ? 'fast' : 'smooth'; qAll('[data-anim]').forEach(function (b) { b.classList.toggle('sel', b.dataset.anim === document.body.dataset.anim); }); }
   function curScale() { return typeof C.scale === 'number' ? C.scale : (SIZE_SCALE[C.size] || 1); }
   var cSaveTimer = null;
   function saveC() { clearTimeout(cSaveTimer); cSaveTimer = setTimeout(function () { window.api.customSave(C); }, 300); }
@@ -2408,7 +3235,7 @@
     sc.value = Math.round(curScale() * 100); $('cScaleV').textContent = sc.value + '%'; setFill(sc);
     $('cRad').value = C.radius; $('cRadV').textContent = C.radius; setFill($('cRad'));
     $('cShadow').value = C.shadow; $('cShadowV').textContent = C.shadow + '%'; setFill($('cShadow'));
-    swDraw('cOutline', C.outline); swDraw('cClip', C.clip !== false); swDraw('cLock', !!C.dragLock); qAll('[data-bt]').forEach(function (b) { b.classList.toggle('sel', (C.batShow || []).indexOf(b.dataset.bt) >= 0); });
+    swDraw('cOutline', C.outline); swDraw('cClip', C.clip !== false); swDraw('cSky', C.sky !== false); swDraw('cPeek', C.edgePeek !== false); swDraw('cKeys', C.keysPop !== false); swDraw('cWx', C.wxIsland === true); swDraw('cEvDev', C.evDev !== false); swDraw('cEvVol', C.evVol !== false); swDraw('cEvNet', C.evNet !== false); swDraw('cEvDl', C.evDl !== false); swDraw('cPriv', C.priv !== false); swDraw('cEvRem', C.evRem !== false); swDraw('cLock', !!C.dragLock); qAll('[data-bt]').forEach(function (b) { b.classList.toggle('sel', (C.batShow || []).indexOf(b.dataset.bt) >= 0); });
     qAll('[data-font]').forEach(function (b) { b.classList.toggle('sel', b.dataset.font === C.font); });
     qAll('.cpb').forEach(function (b) { b.classList.toggle('sel', b.dataset.cp === C.preset); });
     var tm = new Date(); if ($('cpTime')) $('cpTime').textContent = String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0');
@@ -2536,7 +3363,18 @@
     $('cShadow').addEventListener('input', function () { C.shadow = +this.value; lookChanged(); });
     $('cOutline').addEventListener('click', function () { C.outline = !C.outline; lookChanged(); });
     $('cClip').addEventListener('click', function () { C.clip = C.clip === false; lookChanged(true); });
+    if ($('cPeek')) $('cPeek').addEventListener('click', function () { C.edgePeek = C.edgePeek === false; lookChanged(true); });
+    if ($('cSky')) $('cSky').addEventListener('click', function () { C.sky = C.sky === false; skyTick(); lookChanged(true); });
+    if ($('cKeys')) $('cKeys').addEventListener('click', function () { C.keysPop = C.keysPop === false; lookChanged(true); });
+    if ($('cWx')) $('cWx').addEventListener('click', function () { C.wxIsland = C.wxIsland !== true; wxTick(); lookChanged(true); });
+    if ($('cEvDev')) $('cEvDev').addEventListener('click', function () { C.evDev = C.evDev === false; evSettingsChanged(); lookChanged(true); });
+    if ($('cEvVol')) $('cEvVol').addEventListener('click', function () { C.evVol = C.evVol === false; evSettingsChanged(); lookChanged(true); });
+    if ($('cEvNet')) $('cEvNet').addEventListener('click', function () { C.evNet = C.evNet === false; evSettingsChanged(); lookChanged(true); });
+    if ($('cEvDl')) $('cEvDl').addEventListener('click', function () { C.evDl = C.evDl === false; lookChanged(true); draw(); });
+    if ($('cPriv')) $('cPriv').addEventListener('click', function () { C.priv = C.priv === false; lookChanged(true); draw(); });
+    if ($('cEvRem')) $('cEvRem').addEventListener('click', function () { C.evRem = C.evRem === false; evSettingsChanged(); lookChanged(true); });
     $('cLock').addEventListener('click', function () { C.dragLock = !C.dragLock; lookChanged(true); });
+    qAll('[data-anim]').forEach(function (b) { b.addEventListener('click', function () { C.anim = b.dataset.anim === 'fast' ? 'fast' : 'smooth'; applyAnim(); lookChanged(true); }); });
     if (window.api.ecoGet) window.api.ecoGet().then(function (on) { ECO = !!on; swDraw('cEco', ECO); }).catch(function () {});
     $('cEco').addEventListener('click', function () {
       var on = !$('cEco').classList.contains('on'); swDraw('cEco', on);
@@ -2556,7 +3394,20 @@
     { id: 'big', n: ['Крупный', 'Large'], d: { preset: 'classic', mode: 'color', color: '#000000', alpha: 100, txt: '#ffffff' }, c: { scale: 1.18, radius: 22, shadow: 55, outline: false, font: 'system' } },
     { id: 'retro', n: ['Терминал', 'Terminal'], d: { preset: 'green', mode: 'color', color: '#000000', alpha: 100, txt: '#3ddc84' }, c: { scale: 1, radius: 8, shadow: 40, outline: true, font: 'mono' } },
     { id: 'rose', n: ['Розовый', 'Rose'], d: { preset: 'pink', mode: 'color', color: '#1a0b14', alpha: 100, txt: '#ff7ac8' }, c: { scale: 1, radius: 24, shadow: 45, outline: false, font: 'system' } },
-    { id: 'sea', n: ['Море', 'Sea'], d: { preset: 'navy', mode: 'color', color: '#0b1d3a', alpha: 100, txt: '#e6f0ff' }, c: { scale: 1, radius: 18, shadow: 45, outline: false, font: 'geo' } }
+    { id: 'sea', n: ['Море', 'Sea'], d: { preset: 'navy', mode: 'color', color: '#0b1d3a', alpha: 100, txt: '#e6f0ff' }, c: { scale: 1, radius: 18, shadow: 45, outline: false, font: 'geo' } },
+    // новогодние — фон с узором и снежной шапкой (из «Готовых тем» в «Дизайне»)
+    { id: 'xice', n: ['❄️ Лёд', '❄️ Ice'], prev: 'linear-gradient(165deg,#2a6aa8,#0f2f55)', d: { preset: 'ice', mode: 'color', color: '#0f2f55', alpha: 100, txt: '#e8f8ff' }, c: { scale: 1, radius: 20, shadow: 50, outline: false, font: 'system' } },
+    { id: 'xtree', n: ['🎄 Ёлка', '🎄 Xmas'], prev: 'linear-gradient(165deg,#1c5034,#0f2f20 70%,#7a1520)', d: { preset: 'xmas', mode: 'color', color: '#0f2f20', alpha: 100, txt: '#ffd97a' }, c: { scale: 1, radius: 18, shadow: 50, outline: false, font: 'geo' } },
+    { id: 'xsnow', n: ['🌨 Снег', '🌨 Snow'], prev: 'radial-gradient(circle,rgba(255,255,255,.7) .6px,transparent 1px) 0 0/7px 6px,linear-gradient(170deg,#1a2a60,#0c1534)', d: { preset: 'snownight', mode: 'color', color: '#0c1534', alpha: 100, txt: '#ffffff' }, c: { scale: 1, radius: 22, shadow: 45, outline: false, font: 'system' } },
+    { id: 'blurpill', n: ['Блюр', 'Blur'], d: { preset: 'blur', mode: 'blur', color: '#10101a', alpha: 30, txt: '#ffffff' }, c: { scale: 0.95, radius: 26, shadow: 20, outline: true, font: 'system' } },
+    { id: 'sunset', n: ['Закат', 'Sunset'], prev: 'linear-gradient(135deg,#3a1020,#2a0f14)', d: { preset: 'custom', mode: 'color', color: '#2a0f14', alpha: 100, txt: '#ffb347' }, c: { scale: 1, radius: 20, shadow: 50, outline: false, font: 'system' } },
+    { id: 'violet', n: ['Фиолет', 'Violet'], d: { preset: 'custom', mode: 'color', color: '#140b24', alpha: 100, txt: '#b18cff' }, c: { scale: 1, radius: 16, shadow: 55, outline: true, font: 'geo' } },
+    { id: 'gold', n: ['Золото', 'Gold'], d: { preset: 'custom', mode: 'color', color: '#0d0b06', alpha: 100, txt: '#ffd60a' }, c: { scale: 1, radius: 14, shadow: 55, outline: true, font: 'geo' } },
+    { id: 'cyber', n: ['Киберпанк', 'Cyberpunk'], d: { preset: 'custom', mode: 'color', color: '#0a0014', alpha: 100, txt: '#ff2bd6' }, c: { scale: 1, radius: 6, shadow: 70, outline: true, font: 'mono' } },
+    { id: 'ocean', n: ['Океан', 'Ocean'], d: { preset: 'custom', mode: 'color', color: '#06283d', alpha: 100, txt: '#4dd2ff' }, c: { scale: 1, radius: 22, shadow: 45, outline: false, font: 'geo' } },
+    { id: 'mint2', n: ['Мята', 'Mint'], d: { preset: 'mint', mode: 'color', color: '#0f2a24', alpha: 100, txt: '#7fffd4' }, c: { scale: 1, radius: 26, shadow: 35, outline: false, font: 'system' } },
+    { id: 'coffee', n: ['Кофе', 'Coffee'], d: { preset: 'custom', mode: 'color', color: '#24170f', alpha: 100, txt: '#e8c9a0' }, c: { scale: 1, radius: 18, shadow: 40, outline: false, font: 'geo' } },
+    { id: 'paper', n: ['Бумага', 'Paper'], d: { preset: 'custom', mode: 'color', color: '#efe9dc', alpha: 100, txt: '#2b2620' }, c: { scale: 1, radius: 12, shadow: 20, outline: false, font: 'geo' } }
   ];
   function renderCPresets() {
     var w = $('cpresets'); if (!w) return; w.innerHTML = '';
@@ -2566,6 +3417,7 @@
       var m = document.createElement('span'); m.className = 'mini';
       var c = hexRgb(p.d.color);
       m.style.background = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(p.d.alpha / 100, 0.55) + ')';
+      if (p.prev) m.style.background = p.prev;
       m.style.color = p.d.txt; m.style.borderRadius = Math.round(p.c.radius * 0.55) + 'px';
       m.style.transform = 'scale(' + (0.85 + (p.c.scale - 0.88) * 0.6).toFixed(2) + ')';
       if (p.c.outline) m.style.boxShadow = '0 0 0 1px ' + p.d.txt;
@@ -2628,7 +3480,8 @@
         var one = String(it.text || '').replace(/\s+/g, ' ').trim();
         txt = '📋 ' + (one.length > 42 ? one.slice(0, 42) + '…' : one);
       }
-      showPopup(txt, 2200, false, false, it.kind === 'image' ? it.thumb : '');
+      if (island.dataset.dock) kfxShow('clip', '📋', '✓', true);
+      else showPopup(txt, 2200, false, false, it.kind === 'image' ? it.thumb : '');
       if ($('p-notes') && $('p-notes').classList.contains('clipv')) clipRender();
     });
   } catch (e) {}
@@ -2645,7 +3498,8 @@
       C.scale = typeof r.scale === 'number' ? r.scale : null;
       if (typeof r.radius === 'number') C.radius = r.radius;
       if (typeof r.shadow === 'number') C.shadow = r.shadow;
-      C.outline = r.outline === true; C.clip = r.clip !== false;
+      C.outline = r.outline === true; C.clip = r.clip !== false; C.sky = r.sky !== false; C.edgePeek = r.edgePeek !== false; C.keysPop = r.keysPop !== false; C.wxIsland = r.wxIsland === true; C.evDev = r.evDev !== false; C.evVol = r.evVol !== false; C.evNet = r.evNet !== false; C.evDl = r.evDl !== false; C.priv = r.priv !== false; C.evRem = r.evRem !== false; try { skyTick(); wxTick(); evSettingsChanged(); } catch (e) {}
+      C.anim = r.anim === 'fast' ? 'fast' : 'smooth'; try { applyAnim(); } catch (e) {}
       C.dragLock = r.dragLock === true; C.batShow = Array.isArray(r.batShow) ? r.batShow.slice() : []; try { drawCB(); } catch (e) {}
       C.tabHidden = Array.isArray(r.tabHidden) ? r.tabHidden.filter(function (id) { return TAB_LABEL.hasOwnProperty(id) && TABS_KEEP.indexOf(id) < 0; }) : [];
       if (r.font) C.font = r.font;
@@ -2794,14 +3648,23 @@
   var DL = { items: [] }, dlDoneAt = 0, dlDoneName = '';
   function fmtBytes(b) { if (b >= 1073741824) return (b / 1073741824).toFixed(1) + (LANG === 'en' ? ' GB' : ' ГБ'); if (b >= 1048576) return (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) + (LANG === 'en' ? ' MB' : ' МБ'); return Math.max(1, Math.round(b / 1024)) + (LANG === 'en' ? ' KB' : ' КБ'); }
   function drawDl() {
-    var on = DL.items && DL.items.length > 0, done = !on && Date.now() - dlDoneAt < 3000;
+    var br = DL.items && DL.items.length > 0, sOn = steamOn(), sp = sOn ? steamPct() : -1;
+    var on = br || sOn, done = !on && Date.now() - dlDoneAt < 3000;
     var tip = '';
-    if (on) {
+    if (!br && sOn) {
+      // Steam: кружок заполняется по проценту, рядом — проценты
+      tip = 'Steam: ' + DLS.steam.map(function (x) { return x.n; }).join(', ') + (sp >= 0 ? ' — ' + sp + '%' : '');
+      $('dlsz').textContent = sp >= 0 ? sp + '%' : 'Steam';
+    } else if (on) {
       var tot = 0, spd = 0; DL.items.forEach(function (x) { tot += x.size; spd += x.speed || 0; });
       tip = t('dlLoading') + (DL.items.length > 1 ? ' (' + DL.items.length + ')' : '') + ': ' + DL.items.map(function (x) { return x.name || '…'; }).join(', ') + ' — ' + fmtBytes(tot) + (spd > 0 ? ', ' + fmtBytes(spd) + t('dlPerSec') : '');
       $('dlsz').textContent = fmtBytes(tot);
     } else if (done) tip = t('dlDone') + dlDoneName;
-    ['dlr1', 'dlr2'].forEach(function (id) { var el = $(id); el.hidden = !(on || done); el.classList.toggle('done', done); el.title = tip; });
+    ['dlr1', 'dlr2'].forEach(function (id) {
+      var el = $(id); el.hidden = !(on || done); el.classList.toggle('done', done); el.title = tip;
+      var pr = !br && sOn && sp >= 0 && !done; el.classList.toggle('prog', pr);
+      if (pr) el.style.setProperty('--do', (47.12 * (1 - sp / 100)).toFixed(2));
+    });
     $('dlsz').hidden = !on;
   }
   try {
@@ -2834,6 +3697,10 @@
     if (document.activeElement !== $('fxWaveH')) $('fxWaveH').value = FX.wave.height;
     if (document.activeElement !== $('fxSens')) $('fxSens').value = FX.wave.sens;
     $('fxGrassCustom').value = FX.grass.custom; $('fxWaveCustom').value = FX.wave.custom;
+    var X = FX.xmas || {};
+    swDraw('fxSnowSw', X.snow); swDraw('fxGarSw', X.garland); swDraw('fxGarMus', X.garMusic !== false);
+    qAll('[data-snow]').forEach(function (b) { b.classList.toggle('sel', b.dataset.snow === (X.snowAmt || 'mid')); });
+    qAll('[data-gkind]').forEach(function (b) { b.classList.toggle('sel', b.dataset.gkind === (FX.grass.kind || 'grass')); });
   }
   function fxLoad() { try { window.api.fxGet().then(function (d) { FX = d; fxRender(); fxKick(); }).catch(function () {}); } catch (e) {} }
   function fxSet(patch, now) {
@@ -2843,6 +3710,7 @@
     if (typeof patch.pure === 'boolean') FX.pure = patch.pure;
     if (typeof patch.pulse === 'boolean') FX.pulse = patch.pulse;
     if (patch.lyrics) FX.lyrics = Object.assign({}, FX.lyrics, patch.lyrics);
+    if (patch.xmas) FX.xmas = Object.assign({}, FX.xmas, patch.xmas);
     fxRender(); fxKick(); draw();
     clearTimeout(fxTimer);
     fxTimer = setTimeout(function () { try { window.api.fxSet(patch).then(function (d) { if (d) { FX = d; fxRender(); } }).catch(function () {}); } catch (e) {} }, now ? 0 : 120);
@@ -2936,9 +3804,11 @@
     var mus = g.music ? Math.min(1, fxLevel * 2.2) : 0, base = g.color === 'custom' ? fxHexHsl(g.custom) : null;
     var gust = Math.sin(tm * spd * 0.37) * 0.5 + Math.sin(tm * spd * 0.11 + 1.3) * 0.5;
     var LDIM = [0.55, 0.78, 1], LAMP = [0.45, 0.75, 1];
+    var gcache = {}, perBlade = g.color === 'neon', gTop = Math.max(1, Hh * 0.8);
     for (var i = 0; i < fxBlades.length; i++) {
       var b = fxBlades[i]; if (b.x > W + 6) continue;
-      var c = base ? [base[0] + (b.j - .5) * 24, base[1], base[2] * (0.7 + b.j * 0.55)] : (FX_GRASS[g.color] || FX_GRASS.green)(b.j, tm, b.x);
+      var jq = perBlade ? b.j : Math.round(b.j * 3) / 3; // 4 оттенка вместо сотен — градиенты переиспользуются
+      var c = base ? [base[0] + (jq - .5) * 24, base[1], base[2] * (0.7 + jq * 0.55)] : (FX_GRASS[g.color] || FX_GRASS.green)(jq, tm, b.x);
       var dim = LDIM[b.L];
       var a = ((Math.sin(tm * spd * b.st + b.x * 0.05 + b.ph) * 0.6 + gust * 0.6) * amp + mus * 0.25 * Math.sin(tm * 9 + b.ph)) * LAMP[b.L] + b.lean * 0.35;
       var hh = Hh * b.h * (1 + mus * 0.3 * LAMP[b.L]);
@@ -2947,18 +3817,22 @@
       var midX = b.x + Math.sin(a * 0.45) * hh * 0.5, midY = hh * 0.5;
       var w = b.w;
       // левая (освещённая) и правая (теневая) половинки листа — даёт объём
-      var gr = fctx.createLinearGradient(0, 0, 0, Math.max(1, tipY));
-      gr.addColorStop(0, fxHsl([c[0], c[1], c[2] * 0.45 * dim]));
-      gr.addColorStop(0.6, fxHsl([c[0], c[1], c[2] * 0.95 * dim]));
-      gr.addColorStop(1, fxHsl([c[0] + 6, c[1] * 0.9, Math.min(92, c[2] * 1.3 * dim)]));
+      var gk = b.L + '_' + jq, gr = perBlade ? null : gcache[gk], gr2 = perBlade ? null : gcache[gk + 's'];
+      if (!gr) {
+        gr = fctx.createLinearGradient(0, 0, 0, perBlade ? Math.max(1, tipY) : gTop);
+        gr.addColorStop(0, fxHsl([c[0], c[1], c[2] * 0.45 * dim]));
+        gr.addColorStop(0.6, fxHsl([c[0], c[1], c[2] * 0.95 * dim]));
+        gr.addColorStop(1, fxHsl([c[0] + 6, c[1] * 0.9, Math.min(92, c[2] * 1.3 * dim)]));
+        gr2 = fctx.createLinearGradient(0, 0, 0, perBlade ? Math.max(1, tipY) : gTop);
+        gr2.addColorStop(0, fxHsl([c[0], c[1], c[2] * 0.32 * dim]));
+        gr2.addColorStop(1, fxHsl([c[0], c[1], c[2] * 0.85 * dim]));
+        if (!perBlade) { gcache[gk] = gr; gcache[gk + 's'] = gr2; }
+      }
       fctx.beginPath();
       fctx.moveTo(b.x - w, 0);
       fctx.quadraticCurveTo(midX - w * 0.55, midY, tipX, tipY);
       fctx.quadraticCurveTo(midX, midY, b.x, 0);
       fctx.closePath(); fctx.fillStyle = gr; fctx.fill();
-      var gr2 = fctx.createLinearGradient(0, 0, 0, Math.max(1, tipY));
-      gr2.addColorStop(0, fxHsl([c[0], c[1], c[2] * 0.32 * dim]));
-      gr2.addColorStop(1, fxHsl([c[0], c[1], c[2] * 0.85 * dim]));
       fctx.beginPath();
       fctx.moveTo(b.x, 0);
       fctx.quadraticCurveTo(midX, midY, tipX, tipY);
@@ -3159,7 +4033,7 @@
   }
   function fxGrassIn() { return FX && FX.grass.on; }
   function fxFrame(now) {
-    var on = FX && (fxGrassIn() || FX.wave.on);
+    var on = FX && (fxGrassIn() || FX.wave.on || fxXmasOn());
     var md = island.dataset.mode;
     var show = on && !island.classList.contains('gone') && md !== 'game';
     if (!show) {
@@ -3171,7 +4045,8 @@
     }
     requestAnimationFrame(fxFrame);
     var musicNow = M.ok && M.status === 'Playing';
-    if (now - fxLast < (musicNow ? 40 : 66)) return; // ~25 кадров/с под музыку, ~15 в тишине
+    var fastA = document.body.dataset.anim === 'fast', snowNow = FX.xmas && FX.xmas.snow;
+    if (now - fxLast < (fastA ? (musicNow || snowNow ? 66 : 100) : (musicNow || snowNow ? 40 : 66))) return; // ~25 кадров/с под музыку и снег, ~15 в тишине; в «Оптимизации» реже
     fxLast = now;
     fxc.hidden = false;
     var W = island.clientWidth, H = island.clientHeight, dpr = window.devicePixelRatio || 1;
@@ -3179,11 +4054,13 @@
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
     var tm = now / 1000, big = md === 'full' || md === 'notif', clear = island.classList.contains('fxclear'), pure = (FX.pure || clear) && !big;
-    if (FX.wave.on || FX.grass.music || FX.pulse === true) fxInitAudio();
+    var garMus = FX.xmas && FX.xmas.garland && FX.xmas.garMusic !== false;
+    if (FX.wave.on || FX.grass.music || FX.pulse === true || garMus) fxInitAudio();
     // в режиме «только эффекты» волна и трава занимают весь остров
     // трава снизу — волна уходит наверх, чтобы не перекрывались
     var gIn = fxGrassIn();
-    var wFlip = FX.wave.on && gIn && FX.grass.pos === 'bottom' && FX.wave.style !== 'mirror';
+    var gKind = FX.grass.kind || 'grass', gBottom = gKind === 'firs' || (gKind === 'grass' && FX.grass.pos === 'bottom');
+    var wFlip = FX.wave.on && gIn && gBottom && FX.wave.style !== 'mirror';
     // «По треку»: в начале песни волна узкая, к концу — во всю ширину (растёт от центра)
     var gw = fxGrowW(md);
     if (!!gw !== !!fxGrowLast) { fxGrowLast = gw; draw(); }
@@ -3200,16 +4077,19 @@
       if (wW < W) fctx.restore();
     }
     if (wFlip) fctx.restore();
-    if (!FX.wave.on && FX.grass.music) fxReadBands(24, 60);
+    if (!FX.wave.on && (FX.grass.music || garMus)) fxReadBands(24, 60);
     fxPulseStep(tm, md);
     if (gIn) {
       var gh = Math.round(pure ? H * (FX.wave.on ? 0.45 : 0.85) * (0.5 + FX.grass.height / 180) : FX.grass.height * (big ? 0.3 : 0.2));
-      // «Снизу» — трава растёт от нижнего края вверх, «Сверху» — свисает с верхнего
-      var up = FX.grass.pos === 'bottom';
+      // «Снизу» — трава растёт от нижнего края вверх, «Сверху» — свисает с верхнего; ёлочки всегда стоят снизу, сосульки всегда свисают сверху
+      var up = gBottom;
+      if (gKind === 'firs') gh = pure ? gh : big ? Math.round(gh * 1.25) : Math.max(14, Math.round(gh * 1.4));
       if (up) { fctx.save(); fctx.translate(0, H); fctx.scale(1, -1); }
-      fxDrawGrass(tm, W, gh);
+      if (gKind === 'firs') fxDrawFirs(tm, W, gh); else if (gKind === 'icicles') fxDrawIcicles(tm, W, gh); else fxDrawGrass(tm, W, gh);
       if (up) fctx.restore();
     }
+    if (FX.xmas && FX.xmas.snow) fxDrawSnow(tm, W, H);
+    if (FX.xmas && FX.xmas.garland) fxDrawGarland(tm, W, H, md, garMus);
   }
   if ($('fxOpen')) $('fxOpen').addEventListener('click', function () { setTab('fx'); });
   if ($('fxBack')) $('fxBack').addEventListener('click', function () { setTab('design'); });
@@ -3234,6 +4114,258 @@
   if ($('fxSens')) $('fxSens').addEventListener('input', function () { fxSet({ wave: { sens: +$('fxSens').value } }); });
   fxLoad();
 
+  /* ---------- Новогоднее: снег, гирлянда, ёлочки, сосульки ---------- */
+  function fxXmasOn() { return !!(FX && FX.xmas && (FX.xmas.snow || FX.xmas.garland)); }
+  function fxRnd(seed) { return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+  var fxSnow = [], fxSnowT = 0;
+  function fxDrawSnow(tm, W, H) {
+    var amt = FX.xmas.snowAmt || 'mid', dens = amt === 'low' ? 1100 : amt === 'high' ? 280 : 560;
+    var big = H > 60; if (big) dens *= 3.2; // в раскрытом острове снега меньше, чтобы не мешал читать
+    if (document.body.dataset.anim === 'fast') dens *= 2;
+    var n = Math.min(140, Math.max(6, Math.round(W * H / dens)));
+    while (fxSnow.length < n) fxSnow.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.6, v: 0.3 + Math.random() * 0.55, ph: Math.random() * 6.28 });
+    if (fxSnow.length > n) fxSnow.length = n;
+    var dt = fxSnowT ? Math.min(0.12, Math.max(0, tm - fxSnowT)) : 0; fxSnowT = tm;
+    var wind = amt === 'high' ? 22 : 5;
+    fctx.fillStyle = '#ffffff';
+    for (var i = 0; i < fxSnow.length; i++) {
+      var p = fxSnow[i];
+      p.y += p.v * dt * 24 * (1 + p.r * 0.35) / Math.max(20, H);
+      p.x += (Math.sin(tm * 1.3 + p.ph) * 5 + wind) * dt / Math.max(40, W);
+      if (p.y > 1.06) { p.y = -0.06; p.x = Math.random(); }
+      if (p.x > 1.03) p.x -= 1.06; if (p.x < -0.03) p.x += 1.06;
+      fctx.globalAlpha = (big ? 0.3 : 0.45) + p.r * (big ? 0.2 : 0.28);
+      fctx.beginPath(); fctx.arc(p.x * W, p.y * H, p.r, 0, 6.29); fctx.fill();
+    }
+    fctx.globalAlpha = 1;
+  }
+  // точка на скруглённом прямоугольнике по длине пути s
+  function fxRRPoint(x, y, w, h, r, s) {
+    var a = Math.PI / 2, sw = w - 2 * r, sh = h - 2 * r, arc = a * r;
+    var seg = [sw, arc, sh, arc, sw, arc, sh, arc];
+    for (var i = 0; i < 8; i++) { if (s <= seg[i] || i === 7) break; s -= seg[i]; }
+    var k = seg[i] ? s / seg[i] : 0;
+    switch (i) {
+      case 0: return [x + r + k * sw, y];
+      case 1: return [x + w - r + Math.sin(k * a) * r, y + r - Math.cos(k * a) * r];
+      case 2: return [x + w, y + r + k * sh];
+      case 3: return [x + w - r + Math.cos(k * a) * r, y + h - r + Math.sin(k * a) * r];
+      case 4: return [x + w - r - k * sw, y + h];
+      case 5: return [x + r - Math.sin(k * a) * r, y + h - r + Math.cos(k * a) * r];
+      case 6: return [x, y + h - r - k * sh];
+      default: return [x + r - Math.cos(k * a) * r, y + r - Math.sin(k * a) * r];
+    }
+  }
+  var GAR_COLS = [[0, 95, 58], [45, 100, 58], [125, 75, 50], [205, 95, 60], [320, 90, 66]], fxGarRad = { md: '', r: 18 };
+  function fxDrawGarland(tm, W, H, md, mus) {
+    if (fxGarRad.md !== md + W + 'x' + H) { fxGarRad.md = md + W + 'x' + H; fxGarRad.r = parseFloat(getComputedStyle(island).borderTopLeftRadius) || 18; }
+    var big = md === 'full' || md === 'notif', ins = big ? 5 : 3.5, w = W - ins * 2, h = H - ins * 2;
+    var r = Math.max(1, Math.min(fxGarRad.r - ins * 0.6, h / 2, w / 2));
+    var per = 2 * (w - 2 * r) + 2 * (h - 2 * r) + 2 * Math.PI * r, step = big ? 17 : 15, n = Math.max(8, Math.round(per / step));
+    // провод
+    fctx.beginPath(); if (fctx.roundRect) fctx.roundRect(ins, ins, w, h, r); else fctx.rect(ins, ins, w, h);
+    fctx.strokeStyle = 'rgba(30,60,35,.85)'; fctx.lineWidth = 0.9; fctx.stroke();
+    var bass = 0; if (mus) { for (var b = 0; b < 3 && b < fxBands.length; b++) bass = Math.max(bass, fxBands[b] || 0); }
+    var playing = mus && M.ok && M.status === 'Playing';
+    var br = big ? 2.6 : 1.7, gk = W + 'x' + H + 'r' + r + 'n' + n;
+    if (fxGarRad.key !== gk) { fxGarRad.key = gk; fxGarRad.pts = []; for (var z = 0; z < n; z++) fxGarRad.pts.push(fxRRPoint(ins, ins, w, h, r, z / n * per)); }
+    var pts = fxGarRad.pts;
+    for (var i = 0; i < n; i++) {
+      var pt = pts[i], c = GAR_COLS[i % GAR_COLS.length];
+      var bri = playing ? Math.min(1, 0.25 + Math.min(1, bass * 1.5 + fxLevel) * (0.55 + 0.45 * Math.sin(i * 1.3 - tm * 7))) : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tm * 2.1 + i * 2.17));
+      var col = 'hsl(' + c[0] + ',' + c[1] + '%,' + (32 + bri * 40).toFixed(0) + '%)';
+      fctx.fillStyle = col;
+      fctx.globalAlpha = 0.07 + bri * 0.17; fctx.beginPath(); fctx.arc(pt[0], pt[1], br * (1.5 + bri * 0.9), 0, 6.29); fctx.fill(); // мягкое свечение
+      fctx.globalAlpha = 1; fctx.beginPath(); fctx.arc(pt[0], pt[1], br * (0.85 + bri * 0.25), 0, 6.29); fctx.fill();
+    }
+    // блик на лампочках
+    fctx.fillStyle = 'rgba(255,255,255,.55)';
+    for (var j = 0; j < n; j++) { var q = pts[j]; fctx.beginPath(); fctx.arc(q[0] - br * 0.3, q[1] - br * 0.3, br * 0.32, 0, 6.29); fctx.fill(); }
+  }
+  // Ёлочки: два слоя, у части — звезда и шарики; снег на лапах. Рисуются «от основания вверх» (y растёт к верхушке)
+  var fxFirs = [], fxFirsKey = '';
+  function fxMakeFirs() {
+    var g = FX.grass, k = g.density === 'low' ? 1.5 : g.density === 'high' ? 0.7 : 1, rnd = fxRnd(11);
+    fxFirs = [];
+    [[0, 15, 0.55, 0.8], [1, 22, 0.72, 1.0]].forEach(function (L) {
+      var x = -6;
+      while (x < 530) {
+        fxFirs.push({ L: L[0], x: x + rnd() * L[1] * k * 0.4, h: L[2] + rnd() * (L[3] - L[2]), w: 0.36 + rnd() * 0.12, j: rnd(), ph: rnd() * 6.28, star: L[0] === 1 && rnd() < 0.3, orn: L[0] === 1 && rnd() < 0.75 });
+        x += L[1] * k * (0.7 + rnd() * 0.6);
+      }
+    });
+    fxFirs.sort(function (a, b) { return a.L - b.L; });
+    fxFirsKey = g.density;
+  }
+  var FIR_COL = { green: [140, 55, 30], autumn: [150, 40, 26], sakura: [150, 45, 30], ice: [195, 45, 55], neon: [140, 70, 38] };
+  function fxDrawFirs(tm, W, Hh) {
+    var g = FX.grass;
+    if (fxFirsKey !== g.density || !fxFirs.length) fxMakeFirs();
+    var amp = g.wind === 'calm' ? 0.03 : g.wind === 'storm' ? 0.14 : 0.07, spd = g.wind === 'calm' ? 0.7 : g.wind === 'storm' ? 2.2 : 1.2;
+    var mus = g.music ? Math.min(1, fxLevel * 2.2) : 0;
+    var base = g.color === 'custom' ? fxHexHsl(g.custom) : (FIR_COL[g.color] || FIR_COL.green);
+    var fcache = {};
+    for (var i = 0; i < fxFirs.length; i++) {
+      var f = fxFirs[i]; if (f.x > W + 20) continue;
+      var dim = f.L ? 1 : 0.62, hh = Hh * f.h * (1 + mus * 0.08 * Math.sin(tm * 8 + f.ph)), hw = hh * f.w;
+      var sway = (Math.sin(tm * spd + f.ph + f.x * 0.03) * amp) * (f.L ? 1 : 0.6);
+      var hue = g.color === 'neon' ? (f.x * 0.9 + tm * 40) % 360 : base[0] + (f.j - 0.5) * 14;
+      // ствол
+      fctx.fillStyle = 'hsl(25,40%,' + (18 * dim + 4).toFixed(0) + '%)'; fctx.fillRect(f.x - hw * 0.09, 0, hw * 0.18, hh * 0.16);
+      for (var t = 0; t < 3; t++) {
+        var y0 = hh * (0.12 + t * 0.24), y1 = t === 2 ? hh : hh * (0.56 + t * 0.2), wd = hw * (1 - t * 0.27);
+        var fk = f.L + '_' + t, gr = g.color === 'neon' ? null : fcache[fk];
+        if (!gr) {
+          var gy0 = Hh * (0.12 + t * 0.24) * 0.85, gy1 = t === 2 ? Hh * 0.9 : Hh * (0.56 + t * 0.2) * 0.9;
+          gr = fctx.createLinearGradient(0, g.color === 'neon' ? y0 : gy0, 0, g.color === 'neon' ? y1 : gy1);
+          gr.addColorStop(0, fxHsl([hue, base[1], base[2] * 0.6 * dim])); gr.addColorStop(1, fxHsl([hue, base[1], Math.min(80, base[2] * 1.25 * dim)]));
+          if (g.color !== 'neon') fcache[fk] = gr;
+        }
+        fctx.beginPath();
+        fctx.moveTo(f.x - wd + sway * y0, y0);
+        fctx.quadraticCurveTo(f.x - wd * 0.35 + sway * (y0 + y1) / 2, (y0 + y1) / 2, f.x + sway * y1, y1);
+        fctx.quadraticCurveTo(f.x + wd * 0.35 + sway * (y0 + y1) / 2, (y0 + y1) / 2, f.x + wd + sway * y0, y0);
+        fctx.closePath(); fctx.fillStyle = gr; fctx.fill();
+        // снег на лапах
+        fctx.beginPath(); fctx.moveTo(f.x - wd * 0.92 + sway * y0, y0 + 0.4);
+        fctx.quadraticCurveTo(f.x + sway * y0, y0 + Math.max(1.2, hh * 0.05), f.x + wd * 0.92 + sway * y0, y0 + 0.4);
+        fctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * dim).toFixed(2) + ')'; fctx.lineWidth = f.L ? 1.3 : 0.9; fctx.stroke();
+        if (f.orn && hh > 9) {
+          var oc = GAR_COLS[(i + t) % GAR_COLS.length], tw = 0.5 + 0.5 * Math.sin(tm * 2.4 + i * 1.7 + t);
+          fctx.fillStyle = 'hsl(' + oc[0] + ',' + oc[1] + '%,' + (45 + tw * 25).toFixed(0) + '%)';
+          fctx.beginPath(); fctx.arc(f.x + wd * (t % 2 ? 0.45 : -0.45) + sway * (y0 + 1.5), y0 + Math.max(1.5, hh * 0.06), Math.max(0.9, hh * 0.035), 0, 6.29); fctx.fill();
+        }
+      }
+      if (f.star && hh > 8) {
+        var sx = f.x + sway * hh, sy = hh + 1.5, sr = Math.max(1.6, hh * 0.07), gl = 0.6 + 0.4 * Math.sin(tm * 3 + f.ph);
+        fctx.shadowColor = 'rgba(255,214,90,.9)'; fctx.shadowBlur = 4 + gl * 5; fctx.fillStyle = '#ffd65a';
+        fctx.beginPath();
+        for (var s5 = 0; s5 < 10; s5++) { var ra = s5 % 2 ? sr * 0.45 : sr, an = s5 * Math.PI / 5 + Math.PI / 2; fctx.lineTo(sx + Math.cos(an) * ra, sy + Math.sin(an) * ra); }
+        fctx.closePath(); fctx.fill(); fctx.shadowBlur = 0;
+      }
+    }
+    // сугроб у основания
+    fctx.fillStyle = 'rgba(245,250,255,.92)';
+    fctx.beginPath(); fctx.moveTo(0, 0);
+    for (var x = 0; x <= W + 12; x += 12) fctx.quadraticCurveTo(x + 6, Math.max(2.2, Hh * 0.09) + Math.sin(x * 0.37) * 0.8, x + 12, 0);
+    fctx.closePath(); fctx.fill();
+  }
+  // Сосульки: свисают сверху, переливаются; под музыку чуть «вытягиваются»
+  var fxIce = [];
+  function fxDrawIcicles(tm, W, Hh) {
+    if (!fxIce.length) { var rnd = fxRnd(23), x = -2; while (x < 530) { fxIce.push({ x: x, h: 0.3 + rnd() * 0.7, w: 1.4 + rnd() * 2.4, ph: rnd() * 6.28 }); x += 3.5 + rnd() * 6; } }
+    var mus = FX.grass.music ? Math.min(1, fxLevel * 2.2) : 0;
+    for (var i = 0; i < fxIce.length; i++) {
+      var c = fxIce[i]; if (c.x > W + 6) continue;
+      var hh = Hh * c.h * (1 + mus * 0.15 * Math.sin(tm * 7 + c.ph));
+      var gr = fctx.createLinearGradient(0, 0, 0, hh);
+      gr.addColorStop(0, 'rgba(240,252,255,.95)'); gr.addColorStop(0.6, 'rgba(170,225,255,.75)'); gr.addColorStop(1, 'rgba(140,210,255,.15)');
+      fctx.beginPath(); fctx.moveTo(c.x - c.w, 0); fctx.quadraticCurveTo(c.x - c.w * 0.3, hh * 0.6, c.x, hh); fctx.quadraticCurveTo(c.x + c.w * 0.3, hh * 0.6, c.x + c.w, 0); fctx.closePath();
+      fctx.fillStyle = gr; fctx.fill();
+      var sh = (Math.sin(tm * 1.6 + c.ph) * 0.5 + 0.5);
+      fctx.strokeStyle = 'rgba(255,255,255,' + (0.25 + sh * 0.5).toFixed(2) + ')'; fctx.lineWidth = 0.6;
+      fctx.beginPath(); fctx.moveTo(c.x - c.w * 0.35, 1); fctx.lineTo(c.x - c.w * 0.05, hh * 0.7); fctx.stroke();
+    }
+    fctx.fillStyle = 'rgba(250,253,255,.95)';
+    fctx.beginPath(); fctx.moveTo(0, 0);
+    for (var x2 = 0; x2 <= W + 10; x2 += 10) fctx.quadraticCurveTo(x2 + 5, 3.2 + Math.sin(x2 * 0.5) * 0.8, x2 + 10, 0);
+    fctx.closePath(); fctx.fill();
+  }
+  if ($('fxSnowSw')) $('fxSnowSw').addEventListener('click', function () { fxSet({ xmas: { snow: !(FX.xmas && FX.xmas.snow) } }, true); });
+  if ($('fxGarSw')) $('fxGarSw').addEventListener('click', function () { fxSet({ xmas: { garland: !(FX.xmas && FX.xmas.garland) } }, true); });
+  if ($('fxGarMus')) $('fxGarMus').addEventListener('click', function () { fxSet({ xmas: { garMusic: !(FX.xmas && FX.xmas.garMusic !== false) } }, true); });
+  qAll('[data-snow]').forEach(function (b) { b.addEventListener('click', function () { fxSet({ xmas: { snowAmt: b.dataset.snow } }, true); }); });
+  qAll('[data-gkind]').forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.gkind; fxSet({ grass: k === 'grass' ? { kind: k } : { kind: k, on: true } }, true); }); });
+  if ($('fxXmasAll')) $('fxXmasAll').addEventListener('click', function () {
+    fxSet({ xmas: { snow: true, garland: true }, grass: { on: true, kind: 'firs', pos: FX.grass.pos === 'screen' ? 'bottom' : FX.grass.pos } }, true);
+    var pd = PRESETS.filter(function (p) { return p.id === D.preset; })[0];
+    if (!pd || !pd.deco) { var ice = PRESETS[0]; D.preset = ice.id; D.mode = 'color'; D.color = ice.color; D.alpha = ice.alpha; D.txt = ice.txt; changed(); }
+    try { showPopup(LANG === 'en' ? '🎄 Happy New Year!' : '🎄 С наступающим!', 2200, true); } catch (e) {}
+  });
+
+  /* ---------- Источник звука: открыть приложение, где играет музыка ---------- */
+  function openSource() {
+    if (!M.ok || !M.app) return;
+    try {
+      window.api.mediaFocus(M.app, M.title).then(function (ok) {
+        if (!ok) window.api.mediaOpenTrack({ title: M.title, artist: M.artist, app: M.app }).then(function (ok2) { if (!ok2) showPopup(LANG === 'en' ? 'Could not open the music app' : 'Не получилось открыть приложение с музыкой', 2200, true); });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  ['cvl', 'ma'].forEach(function (id) { var el = $(id); if (!el) return; el.title = LANG === 'en' ? 'Open the app that plays the music' : 'Открыть приложение, где играет музыка'; el.addEventListener('click', function (e) { e.stopPropagation(); openSource(); }); });
+
+  /* ---------- Горячие клавиши: свои сочетания ---------- */
+  var BIND_ROWS = [['toggle', 'Открыть / свернуть остров', 'Open / collapse the island'], ['hide', 'Показать / спрятать остров', 'Show / hide the island'],
+    ['play', 'Пауза / играть', 'Play / pause'], ['next', 'Следующий трек', 'Next track'], ['prev', 'Предыдущий трек', 'Previous track'],
+    ['source', 'Открыть приложение с музыкой', 'Open the music app'], ['focus', 'Не беспокоить', 'Do not disturb'], ['timer', 'Таймер', 'Timer'],
+    ['shot', 'Скриншот области', 'Area screenshot'], ['mic', 'Микрофон: выкл / вкл', 'Mic: mute / unmute'], ['calc', 'Калькулятор и валюты', 'Calculator & currency'],
+    ['tr', 'Перевести выделенный текст', 'Translate selected text'], ['show', 'Показать остров', 'Show the island'], ['quit', 'Выйти из острова', 'Quit the island']];
+  var BINDS = null, BFAIL = [], bindCap = null;
+  function accPretty(a) {
+    if (!a) return LANG === 'en' ? '— off —' : '— выкл —';
+    return a.replace(/Control/g, 'Ctrl').replace(/Super/g, 'Win').replace('MediaPlayPause', '⏯').replace('MediaNextTrack', '⏭').replace('MediaPreviousTrack', '⏮').replace(/\bnum/g, 'Num').replace(/\bRight$/, '→').replace(/\bLeft$/, '←').replace(/\bUp$/, '↑').replace(/\bDown$/, '↓').split('+').join(' + ');
+  }
+  function renderBinds() {
+    var box = $('binds'); if (!box || !BINDS) return;
+    if (!box.children.length) {
+      BIND_ROWS.forEach(function (r) {
+        var row = mk('div', 'bindr'), lb = mk('span'), inp = document.createElement('input');
+        inp.type = 'text'; inp.readOnly = true; inp.dataset.bk = r[0];
+        inp.addEventListener('focus', function () { bindCap = r[0]; window.api.bindsPause(true); inp.value = LANG === 'en' ? 'Press keys…' : 'Нажми клавиши…'; inp.classList.remove('off'); });
+        inp.addEventListener('blur', function () { if (bindCap === r[0]) { bindCap = null; window.api.bindsPause(false); } renderBinds(); });
+        inp.addEventListener('keydown', bindKey);
+        row.appendChild(lb); row.appendChild(inp); box.appendChild(row);
+      });
+    }
+    Array.prototype.forEach.call(box.children, function (row, i) {
+      var r = BIND_ROWS[i], inp = row.querySelector('input');
+      row.firstChild.textContent = LANG === 'en' ? r[2] : r[1];
+      if (document.activeElement === inp) return;
+      inp.value = accPretty(BINDS[r[0]]);
+      inp.classList.toggle('off', !BINDS[r[0]]);
+      var busy = BFAIL.indexOf(r[0]) >= 0; inp.classList.toggle('busy', busy);
+      inp.title = busy ? (LANG === 'en' ? 'This shortcut is taken by another program — pick another one' : 'Это сочетание занято другой программой — выбери другое') : '';
+    });
+  }
+  var BIND_CODES = { Space: 'Space', Tab: 'Tab', Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+    Minus: '-', Equal: '=', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Backquote: '`',
+    NumpadAdd: 'numadd', NumpadSubtract: 'numsub', NumpadMultiply: 'nummult', NumpadDivide: 'numdiv', NumpadDecimal: 'numdec',
+    MediaPlayPause: 'MediaPlayPause', MediaTrackNext: 'MediaNextTrack', MediaTrackPrevious: 'MediaPreviousTrack', MediaStop: 'MediaStop',
+    AudioVolumeUp: 'VolumeUp', AudioVolumeDown: 'VolumeDown', AudioVolumeMute: 'VolumeMute', PrintScreen: 'PrintScreen', Delete: 'Delete', Backspace: 'Backspace' };
+  function bindKey(e) {
+    var inp = e.target, k0 = inp.dataset.bk;
+    e.preventDefault(); e.stopPropagation();
+    var c = e.code || '';
+    if (c === 'Escape') { inp.blur(); return; }
+    var mods = []; if (e.ctrlKey) mods.push('Control'); if (e.altKey) mods.push('Alt'); if (e.shiftKey) mods.push('Shift'); if (e.metaKey) mods.push('Super');
+    if (!mods.length && (c === 'Backspace' || c === 'Delete')) { bindSave(k0, ''); inp.blur(); return; }
+    var key = '';
+    if (/^Key[A-Z]$/.test(c)) key = c.slice(3);
+    else if (/^Digit[0-9]$/.test(c)) key = c.slice(5);
+    else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(c)) key = c;
+    else if (/^Numpad[0-9]$/.test(c)) key = 'num' + c.slice(6);
+    else key = BIND_CODES[c] || '';
+    if (!key) { inp.value = mods.length ? mods.map(function (m) { return m === 'Control' ? 'Ctrl' : m === 'Super' ? 'Win' : m; }).join(' + ') + ' + …' : (LANG === 'en' ? 'Press keys…' : 'Нажми клавиши…'); return; }
+    var solo = /^F\d+$|^Media|^Volume|^PrintScreen$/.test(key);
+    if (!mods.length && !solo) { inp.value = LANG === 'en' ? 'Add Ctrl, Alt or Shift' : 'Добавь Ctrl, Alt или Shift'; return; }
+    bindSave(k0, mods.concat([key]).join('+'));
+    inp.blur();
+  }
+  function bindSave(k, acc) {
+    if (!BINDS) return;
+    var nb = Object.assign({}, BINDS);
+    if (acc) Object.keys(nb).forEach(function (x) { if (x !== k && nb[x] && nb[x].toLowerCase() === acc.toLowerCase()) nb[x] = ''; }); // то же сочетание у другого действия — снимаем там
+    nb[k] = acc;
+    window.api.bindsSet(nb).then(function (r) {
+      if (!r) return; BINDS = r.binds; BFAIL = r.failed || []; renderBinds();
+      if (acc && BFAIL.indexOf(k) >= 0) showPopup(LANG === 'en' ? 'This shortcut is taken by another program' : 'Это сочетание уже занято другой программой', 2600, true);
+    }).catch(function () {});
+  }
+  if (window.api.bindsGet) window.api.bindsGet().then(function (r) { if (r) { BINDS = r.binds; BFAIL = r.failed || []; renderBinds(); } }).catch(function () {});
+  if ($('bindReset')) $('bindReset').addEventListener('click', function () { window.api.bindsSet({}).then(function (r) { if (r) { BINDS = r.binds; BFAIL = r.failed || []; renderBinds(); } }).catch(function () {}); });
+  if (window.api.onHotkey) window.api.onHotkey(function (k) { if (k === 'source') openSource(); });
+  try { applyAnim(); } catch (e) {}
+
   /* ---------- Режим игры ---------- */
   function fmtGT(s) { s = Math.max(0, Math.floor(s || 0)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + p2(m) + ':' + p2(x) : m + ':' + p2(x); }
   function fmtGH(s) { s = Math.max(0, Math.floor(s || 0)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return LANG === 'en' ? (h ? h + 'h ' : '') + m + 'm' : (h ? h + ' ч ' : '') + m + ' мин'; }
@@ -3248,11 +4380,15 @@
     $('gGpu').textContent = G.gpu >= 0 ? (G.gpu | 0) + '%' : '—'; $('gGpu').classList.toggle('hot', G.gpu >= 95);
     $('gRam').textContent = (G.ram | 0) + '%'; $('gRam').classList.toggle('hot', G.ram >= 90);
     $('gTime').textContent = fmtGT(G.sess);
+    var pg = G.ping == null ? -1 : Number(G.ping), hasP = pg >= 0;
+    $('gPingBox').hidden = !hasP; $('gPingSep').hidden = !hasP; island.classList.toggle('gping', hasP);
+    if (hasP) { $('gPing').textContent = pg + (LANG === 'en' ? 'ms' : 'мс'); $('gPing').className = pg < 60 ? 'pg' : pg < 120 ? 'pm2' : 'pb'; }
   }
   function swDraw(id, on) { var el = $(id); if (!el) return; el.classList.toggle('on', !!on); el.setAttribute('aria-checked', on ? 'true' : 'false'); }
   function renderGamePane() {
     swDraw('gmSw', GS.gameMode); swDraw('gahide', GS.gameAutoHide);
     qAll('#gskins [data-gs]').forEach(function (b) { b.classList.toggle('sel', b.dataset.gs === GS.gameSkin); });
+    qAll('#gmBrk [data-gb]').forEach(function (b) { b.classList.toggle('sel', Number(b.dataset.gb) === Number(GS.gameBreak || 0)); });
     var now = $('gmNow');
     if (now) {
       if (!GS.gameMode) now.textContent = t('gmNowOff');
@@ -3279,6 +4415,12 @@
   if ($('gmSw')) $('gmSw').addEventListener('click', function () { gameSet({ gameMode: !GS.gameMode }); });
   if ($('gahide')) $('gahide').addEventListener('click', function () { gameSet({ gameAutoHide: !GS.gameAutoHide }); });
   qAll('#gskins [data-gs]').forEach(function (b) { b.addEventListener('click', function () { gameSet({ gameSkin: b.dataset.gs }); }); });
+  qAll('#gmBrk [data-gb]').forEach(function (b) { b.addEventListener('click', function () { gameSet({ gameBreak: Number(b.dataset.gb) }); }); });
+  try { window.api.onGameBreak(function (d) {
+    var m = (d && d.min) || 0, h = Math.floor(m / 60), mm = m % 60, en = LANG === 'en';
+    var dur = en ? (h ? h + ' h' : '') + (mm ? ' ' + mm + ' min' : '') : (h ? h + ' ч' : '') + (mm ? ' ' + mm + ' мин' : '');
+    evShow({ kind: 'brk', pic: 'cup', text: en ? dur.trim() + ' in game — take a break' : 'Уже ' + dur.trim() + ' в игре — перерыв?', short: (h ? h + (en ? 'h' : 'ч') : m + (en ? 'm' : 'м')), ms: 7000, force: true });
+  }); } catch (e) {}
   try {
     window.api.onGame(function (d) {
       var was = G.active; G = d || { active: false };
@@ -3364,6 +4506,7 @@
   function loadWeather() {
     window.api.weather().then(function (w) {
       if (D.info !== 'weather') return;
+      if (w && w.pro) { setInfo(INFO_ICO.cloud, 'Pro', LANG === 'en' ? 'Weather is in Pro' : 'Погода — в Pro'); return; }
       if (!w || !w.ok) { setInfo(INFO_ICO.cloud, '—', t('noData')); return; }
       var c = WX[w.code] || ['⛅', ''];
       var ico = (w.code === 0 && !w.isDay) ? '🌙' : c[0];
@@ -3388,6 +4531,7 @@
   var INFO = { at: 0 };
   function gb(b) { return (b / 1073741824).toFixed(1).replace('.0', '').replace('.', ','); }
   function updateInfo(force) {
+    if (force !== true && (island.dataset.mode !== 'full' || tab !== 'home' || island.classList.contains('gone'))) return; // не видно — не спрашиваем
     var m = D.info, now = Date.now();
     if (m === 'pc') {
       window.api.sysStats().then(function (s) {
@@ -3442,6 +4586,7 @@
   }
   function textW(el) { return domTextW(el.textContent || ''); }
   function draw() {
+    island.classList.toggle('mplay', !!(M.ok && M.status === 'Playing'));
     var d = new Date();
     var hm = p2(d.getHours()) + ':' + p2(d.getMinutes());
     $('ic').textContent = hm;
@@ -3497,11 +4642,14 @@
     if (CALL.on) { var cs0 = Math.max(0, Math.floor((Date.now() - CALL.start) / 1000)); var cw = CALL.who || CALL.app; if (cw.length > 11) cw = cw.slice(0, 10) + '…'; var ccHas = !!M.cover && M.ok; $('ccCv').hidden = !ccHas; if (ccHas) { $('ccCv').style.backgroundImage = 'url("' + M.cover + '")'; $('ccCv').classList.add('has'); }
       $('ccIc').style.webkitMaskImage = 'url("' + IC_PHONE + '")'; $('ccv').textContent = t('callLabel') + cw + ' · ' + (cs0 >= 3600 ? fmtH(cs0) : fmt(cs0)); }
     if (rem) $('crv').textContent = rem.label;
+    $('cn').hidden = !NET.show || CALL.on; if (NET.show) $('cnv').innerHTML = '<b>↓</b>' + netFmt(NET.rx);
+    drawPriv(); dockInd();
+    if (md === 'full' && tab === 'home') shelfRefresh();
     $('csv').textContent = swFmt(swMs()).replace(/\.\d$/, '');
     // меряем заряд в полном виде (с процентами): иначе остров каждый кадр прыгает между «с %» и «без %»
     island.classList.remove('cbtight');
     var wsum = 0, wn = 0;
-    ['cclk', 'cb', 'cr', 'ct', 'cs', 'cc', 'cf'].forEach(function (id) { var el = $(id); if (!el.hidden) { wsum += el.offsetWidth; wn++; } });
+    ['cclk', 'cb', 'cr', 'ct', 'cs', 'cn', 'cm', 'cc', 'cf'].forEach(function (id) { var el = $(id); if (!el.hidden) { wsum += el.offsetWidth; wn++; } });
     // строка текста песни: ширина острова под всю строку
     var lyrTxt = music && lyOn() && FX.lyrics.mini !== false && LY.miniTxt ? LY.miniTxt : '';
     var musW = 200, lyrTW = 0;
@@ -3542,7 +4690,7 @@
     island.classList.toggle('lyrwrap', lyrWrap);
     w = Math.max(w, 120);
     var first = true;
-    ['cclk', 'cb', 'cr', 'ct', 'cs', 'cc', 'cf'].forEach(function (id) {
+    ['cclk', 'cb', 'cr', 'ct', 'cs', 'cn', 'cm', 'cc', 'cf'].forEach(function (id) {
       var el = $(id), vis = !el.hidden;
       el.style.borderLeft = (vis && first && !music) ? 'none' : '';
       el.style.paddingLeft = (vis && first && !music) ? '0' : '';
@@ -3618,18 +4766,65 @@
       }
     }
     checkReminders();
+    try { rmBarDraw(); } catch (e) {}
     if (T.done && Date.now() - T.doneAt > 10000) { T.done = false; T.left = T.total; }
     draw();
   }
 
-  function syncMouse() { window.api.hover(over || pinned || dragging || typing); draw(); }
+  var pinKey = false; // остров закреплён горячей клавишей — сбросится, когда мышь зайдёт на остров и уйдёт
+  function syncMouse() {
+    if (pinKey && !over && overWas) { pinKey = false; pinned = false; }
+    overWas = over;
+    window.api.hover(over || pinned || dragging || typing || DROP.on); draw();
+  }
+  var overWas = false;
+  // Окно острова потеряло фокус (кликнули в другую программу) — поле ввода больше не держит остров открытым
+  window.addEventListener('blur', function () { if (typing || dragging) { typing = false; dragging = false; syncMouse(); } });
+  // Отпустили мышь где угодно — перетаскивание ползунка точно закончилось
+  document.addEventListener('pointerup', function () { setTimeout(function () { if (dragging) { dragging = false; syncMouse(); } }, 150); }, true);
   island.addEventListener('mouseenter', function () { over = true; syncMouse(); });
   // Окно пропускает мышь насквозь без глобального хука, поэтому о наведении сообщает главный процесс
   try { window.api.onHoverPt(function (v) { if (v !== over) { over = v; syncMouse(); } }); } catch (e) {}
   // Сообщаем главному процессу, где остров (только когда меняется)
-  var rectSent = '';
+  var rectSent = '', peekRect = null;
+  // «Язычок» у края: main присылает peek-charge, пока курсор держат у края экрана напротив острова
+  (function () {
+    var h = $('peekh'), fill = h.querySelector('i'), popT = null;
+    function place() {
+      var r = peekRect || island.getBoundingClientRect(), dock = island.dataset.dock, bottom = !!island.dataset.bottom;
+      var vert = dock === 'left' || dock === 'right';
+      h.classList.toggle('v', vert);
+      var st = h.style; st.left = st.right = st.top = st.bottom = '';
+      if (vert) {
+        var hh = Math.max(36, Math.round(r.height * 0.7)); st.width = '6px'; st.height = hh + 'px';
+        st.top = Math.round(r.top + r.height / 2 - hh / 2) + 'px';
+        if (dock === 'left') st.left = '2px'; else st.right = '2px';
+      } else {
+        var ww = Math.max(46, Math.round(r.width * 0.55)); st.width = ww + 'px'; st.height = '6px';
+        st.left = Math.round(r.left + r.width / 2 - ww / 2) + 'px';
+        if (bottom) st.bottom = '2px'; else st.top = '2px';
+      }
+    }
+    window.__peekPop = function () {
+      if (!h.classList.contains('on')) return;
+      clearTimeout(popT); h.classList.add('pop');
+      popT = setTimeout(function () { h.classList.remove('on', 'pop', 'go'); fill.style.transitionDuration = ''; }, 320);
+    };
+    try { window.api.onPeekCharge(function (d) {
+      clearTimeout(popT); h.classList.remove('pop');
+      if (d && d.on) {
+        place();
+        h.classList.remove('go'); fill.style.transitionDuration = '0ms';
+        void h.offsetWidth;
+        h.classList.add('on');
+        requestAnimationFrame(function () { fill.style.transitionDuration = (d.ms || 450) + 'ms'; h.classList.add('go'); });
+      } else { h.classList.remove('on', 'go'); fill.style.transitionDuration = '0ms'; }
+    }); } catch (e) {}
+  })();
   function sendRect() {
+    if (island.classList.contains('gone') && rectSent) return;
     var r = island.getBoundingClientRect();
+    if (!island.classList.contains('gone')) peekRect = r;
     var k = Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height);
     if (k !== rectSent) { rectSent = k; try { window.api.islandRect({ x: r.left, y: r.top, w: r.width, h: r.height }); } catch (e) {} }
   }
@@ -3644,6 +4839,7 @@
   // последнее событие было ещё над островом — и он оставался открытым навсегда).
   var outCount = 0;
   setInterval(function () {
+    if (typing && !document.hasFocus()) { typing = false; syncMouse(); }
     if (!over || pinned || dragging || typing) { outCount = 0; return; }
     var check = function (x, y) {
       var r = island.getBoundingClientRect();
@@ -3657,7 +4853,7 @@
   $('hide').addEventListener('click', function () { window.api.hide(); });
   $('quit').addEventListener('click', function () { window.api.quit(); });
 
-  window.api.on('toggle', function () { pinned = !pinned; syncMouse(); });
+  window.api.on('toggle', function () { pinned = !pinned; pinKey = pinned; overWas = false; syncMouse(); });
   window.api.on('timer', function () {
     startPause();
     showPopup(T.running ? t('timerStartedPrefix') + fmt(T.left) : t('timerPaused'), 2000, true);
@@ -3781,7 +4977,8 @@
       upd();
       b.addEventListener('chargingchange', function () {
         upd();
-        showPopup((b.charging ? t('chargingPrefix') : t('unpluggedPrefix')) + Math.round(b.level * 100) + '%', 3500);
+        var pc0 = Math.round(b.level * 100);
+        evShow({ kind: 'chg', ic: b.charging ? '⚡' : '🔋', text: (b.charging ? t('chargingPrefix') : t('unpluggedPrefix')).replace(/^[⚡🔋🔌]\s*/u, '') + pc0 + '%', short: pc0, bar: pc0, color: b.charging ? '#34c759' : (pc0 <= 20 ? '#ff5a4e' : ''), ms: 3500 });
       });
       b.addEventListener('levelchange', function () {
         upd();

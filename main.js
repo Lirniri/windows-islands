@@ -51,6 +51,8 @@ let lastKey = '';
 // и кнопки «пауза/следующий трек» переставали работать.
 const DATA_DIR_LONG = (() => { try { return fs.realpathSync.native(DATA_DIR); } catch (e) { return DATA_DIR; } })(); // 8.3 → полный путь
 const CMD_FILE = path.join(DATA_DIR_LONG, 'media-cmd.txt');
+const WATCH_CMD = path.join(DATA_DIR_LONG, 'watch-cmd.txt'); // команды для watch.ps1: mic-toggle, copysel
+function watchCmd(c) { try { fs.writeFileSync(WATCH_CMD, c); } catch (e) { log('watch cmd error: ' + e.message); } }
 
 // Повторный запуск (например, start.bat) закрывает старый остров и стартует заново.
 const gotLock = app.requestSingleInstanceLock();
@@ -76,6 +78,7 @@ let autoHide = true;
 let gameMode = false;      // включён ли режим игры
 let gameAutoHide = true;   // прятать ли остров в играх (если режим игры выключен)
 let gameSkin = 'red';      // дизайн в игре: red | default | neon
+let gameBreak = 0;         // напоминать о перерыве каждые N минут игры (0 — не напоминать)
 let notifOn = true; // показывать сообщения Discord/Telegram в острове
 let LANG = 'ru'; // 'ru' | 'en' — текущий язык интерфейса
 let langChosen = false; // true, если язык уже был выбран (ключ lang есть в settings.json)
@@ -89,6 +92,7 @@ try {
   if (st.gameMode === true) gameMode = true;
   if (typeof st.gameAutoHide === 'boolean') gameAutoHide = st.gameAutoHide; else if (st.autoHide === false) gameAutoHide = false;
   if (['red', 'default', 'neon'].indexOf(st.gameSkin) >= 0) gameSkin = st.gameSkin;
+  if ([0, 60, 90, 120].indexOf(st.gameBreak) >= 0) gameBreak = st.gameBreak;
 } catch (e) {}
 // Словарь строк хост-процесса (трей, диалоги, приветствие) — переводится на английский по LANG.
 const STR = {
@@ -175,7 +179,7 @@ function gameRoll() { const k = dayKey(); if (gameTime.day !== k) gameTime = { d
 function saveGameTime() { try { fs.writeFileSync(GAME_FILE, JSON.stringify(gameTime)); } catch (e) {} }
 let gameCur = null;        // текущая игровая сессия { proc, name, acc (мс в игре), left (когда свернул) }
 let gameTickLast = Date.now(), gameSaveAt = 0, gameWasActive = false;
-let gameStats = { gpu: -1, fps: -1 };
+let gameStats = { gpu: -1, fps: -1, ping: -1 };
 let gps = null;            // PowerShell-мост gamestats.ps1 (GPU и FPS), живёт только пока идёт игра
 let gPrev = null;
 function gameCpu() {
@@ -199,7 +203,7 @@ function startGameBridge() {
     while ((i = b.indexOf('\n')) >= 0) {
       const line = b.slice(0, i).trim(); b = b.slice(i + 1);
       if (line[0] !== '{') continue;
-      try { const d = JSON.parse(line); gameStats = { gpu: Number(d.gpu), fps: Number(d.fps) }; } catch (e) {}
+      try { const d = JSON.parse(line); gameStats = { gpu: Number(d.gpu), fps: Number(d.fps), ping: d.ping == null ? -1 : Number(d.ping) }; } catch (e) {}
     }
   });
   gps.stderr.on('data', (c) => log('game bridge stderr: ' + String(c).slice(0, 300)));
@@ -208,7 +212,7 @@ function startGameBridge() {
 }
 function stopGameBridge() {
   if (gps) { try { gps.kill(); } catch (e) {} gps = null; log('game bridge stopped'); }
-  gameStats = { gpu: -1, fps: -1 };
+  gameStats = { gpu: -1, fps: -1, ping: -1 };
 }
 function gameSummary() {
   gameRoll();
@@ -220,8 +224,13 @@ function gameTick() {
   gameTickLast = now;
   const inGame = isGameFg(fg);
   if (inGame) {
-    if (!gameCur || gameCur.proc !== fg.proc) gameCur = { proc: fg.proc, name: gameName(fg), acc: 0, left: 0 };
+    if (!gameCur || gameCur.proc !== fg.proc) gameCur = { proc: fg.proc, name: gameName(fg), acc: 0, left: 0, brk: 0 };
     gameCur.left = 0; gameCur.acc += dt;
+    // напоминание о перерыве: каждые gameBreak минут непрерывной игры
+    if (gameBreak > 0 && win && !win.isDestroyed()) {
+      const n = Math.floor(gameCur.acc / (gameBreak * 60000));
+      if (n > (gameCur.brk || 0)) { gameCur.brk = n; win.webContents.send('game-break', { min: Math.round(gameCur.acc / 60000), name: gameCur.name }); log('game break reminder ' + n); }
+    }
     gameRoll();
     gameTime.games[fg.proc] = (gameTime.games[fg.proc] || 0) + dt / 1000;
     gameTime.names[fg.proc] = gameCur.name;
@@ -240,7 +249,7 @@ function gameTick() {
     const tm = os.totalmem(), fm = os.freemem();
     win.webContents.send('game', {
       active: true, name: gameCur.name, cpu: gameCpu(), ram: Math.round((tm - fm) / tm * 100),
-      gpu: gameStats.gpu, fps: gameStats.fps, sess: Math.floor(gameCur.acc / 1000),
+      gpu: gameStats.gpu, fps: gameStats.fps, ping: gameStats.ping, sess: Math.floor(gameCur.acc / 1000),
       today: Math.floor(gameTime.games[fg.proc] || 0)
     });
     if (!gameWasActive) { try { log('game on: ' + gameCur.name + ' full=' + fg.full + ' visible=' + visible + ' winVisible=' + win.isVisible() + ' onTop=' + win.isAlwaysOnTop() + ' bounds=' + JSON.stringify(win.getBounds())); } catch (e) {} }
@@ -252,12 +261,13 @@ function gameTick() {
   }
 }
 setInterval(gameTick, 1000);
-function gameSettings() { return { gameMode, gameAutoHide, gameSkin, today: gameSummary(), playing: gameCur && !gameCur.left ? gameCur.name : '' }; }
+function gameSettings() { return { gameMode, gameAutoHide, gameSkin, gameBreak, today: gameSummary(), playing: gameCur && !gameCur.left ? gameCur.name : '' }; }
 function setGame(patch) {
   patch = patch || {};
   if (typeof patch.gameMode === 'boolean') { gameMode = patch.gameMode; saveSetting('gameMode', gameMode); if (!gameMode) stopGameBridge(); }
   if (typeof patch.gameAutoHide === 'boolean') { gameAutoHide = patch.gameAutoHide; saveSetting('gameAutoHide', gameAutoHide); }
   if (['red', 'default', 'neon'].indexOf(patch.gameSkin) >= 0) { gameSkin = patch.gameSkin; saveSetting('gameSkin', gameSkin); }
+  if ([0, 60, 90, 120].indexOf(patch.gameBreak) >= 0) { gameBreak = patch.gameBreak; saveSetting('gameBreak', gameBreak); }
   applyVisibility(false);
   return gameSettings();
 }
@@ -265,19 +275,22 @@ let mediaPlaying = false; // играет ли сейчас трек (в т.ч. 
 let override = null; // 'show' | 'hide' | null
 let visible = true;
 let hideTimer = null;
+let peek = false, peekAway = 0, peekEdgeSince = 0, peekArmed = true, peekCharging = false, peekChargeHide = null; // «подглядывание» у края экрана (см. peekShow)
 
 function hideReason() {
   // Игры — отдельная настройка «Автоскрытие в играх»; в режиме игры остров в игре не прячется.
   if (isGameFg(fg)) return (gameAutoHide && !gameMode) ? L('game') : '';
   if (!autoHide) return '';
   if (fg.full) return L('fullscreen');
-  if (BROWSERS.indexOf(fg.proc) >= 0 && !mediaPlaying) return L('browser');
+  if (BROWSERS.indexOf(fg.proc) >= 0) return L('browser'); // в браузере прячемся всегда, даже если играет музыка
   if (extraHide.indexOf(fg.proc) >= 0) return fg.proc;
   return '';
 }
 function applyVisibility(byUser) {
   if (!win || win.isDestroyed()) return;
   const want = override === 'show' ? true : override === 'hide' ? false : !hideReason();
+  if (peek) { if (!want) return; peek = false; }
+  if (want && peekCharging) { peekCharging = false; win.webContents.send('peek-charge', { on: false }); } // «подглядывание» у края закончится само; если остров снова нужен — он просто остаётся
   if (want === visible) return;
   if (want && !byUser && Date.now() < shotUntil) return;
   visible = want;
@@ -694,6 +707,23 @@ function cleanCustom(d) {
     // на каком мониторе остров (id дисплея Electron); null = основной
     display: typeof d.display === 'number' && isFinite(d.display) ? d.display : null,
     dragLock: d.dragLock === true,
+    // «Плавно» — анимации переходов между вкладками и всё как есть; «Быстро» — без лишних анимаций, легче для слабых ПК
+    anim: d.anim === 'fast' ? 'fast' : 'smooth',
+    // солнце днём и луна ночью на свёрнутом острове (лёгкий фон)
+    sky: d.sky !== false,
+    // спрятанный остров появляется, если подвести курсор к краю экрана, где он стоит
+    edgePeek: d.edgePeek !== false,
+    // мини-анимация на острове при Caps Lock и смене языка
+    keysPop: d.keysPop !== false,
+    // погода на острове (снег, дождь, облака, ветер); берёт погоду из интернета по IP — поэтому выключено, пока не включат
+    wxIsland: d.wxIsland === true,
+    // живые события на острове
+    evDev: d.evDev !== false,     // наушники, колонки, флешки
+    evVol: d.evVol !== false,     // громкость и яркость
+    evNet: d.evNet !== false,     // скорость сети при больших загрузках
+    evRem: d.evRem !== false,     // напоминания: за 15 минут и «отложить»
+    evDl: d.evDl !== false,       // загрузки браузера и Steam
+    priv: d.priv !== false,       // точка «микрофон/камера заняты», как на iPhone
     // какой заряд показывать на свёрнутом острове (ноутбук, наушники, мышка…); старое «batIsland» = наушники + мышка
     batShow: Array.isArray(d.batShow) ? d.batShow.filter((x, i, a) => ['laptop', 'headset', 'mouse', 'keyboard', 'gamepad', 'speaker'].indexOf(x) >= 0 && a.indexOf(x) === i) : (d.batIsland === true ? ['headset', 'mouse'] : []),
     tabHidden: Array.isArray(d.tabHidden) ? d.tabHidden.filter((x, i, a) => TABS_ALL.indexOf(x) >= 0 && TABS_KEEP.indexOf(x) < 0 && a.indexOf(x) === i) : []
@@ -903,7 +933,7 @@ const FX_FILE = dataPath('fx.json');
 const FX_GRASS_COLORS = ['green', 'autumn', 'sakura', 'ice', 'neon', 'custom'];
 const FX_WAVE_PALETTES = ['neon', 'rainbow', 'fire', 'ocean', 'sunset', 'mint', 'white', 'custom'];
 function cleanFx(d) {
-  d = d || {}; const g = d.grass || {}, w = d.wave || {}, ly = d.lyrics || {};
+  d = d || {}; const g = d.grass || {}, w = d.wave || {}, ly = d.lyrics || {}, x = d.xmas || {};
   const hex = (v, def) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : def);
   const num = (v, a, b, def) => (typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, Math.round(v))) : def);
   return {
@@ -918,8 +948,11 @@ function cleanFx(d) {
       wind: ['calm', 'breeze', 'storm'].indexOf(g.wind) >= 0 ? g.wind : 'breeze',
       height: num(g.height, 20, 90, 44),
       density: ['low', 'mid', 'high'].indexOf(g.density) >= 0 ? g.density : 'mid',
-      music: g.music !== false
+      music: g.music !== false,
+      kind: ['grass', 'firs', 'icicles'].indexOf(g.kind) >= 0 ? g.kind : 'grass' // трава, ёлочки или сосульки
     },
+    // новогоднее: снег внутри острова и гирлянда по краю (может мигать под музыку)
+    xmas: { snow: x.snow === true, garland: x.garland === true, garMusic: x.garMusic !== false, snowAmt: ['low', 'mid', 'high'].indexOf(x.snowAmt) >= 0 ? x.snowAmt : 'mid' },
     wave: {
       on: w.on === true,
       style: ['wave', 'line', 'bars', 'mirror'].indexOf(w.style) >= 0 ? w.style : 'wave',
@@ -1035,7 +1068,7 @@ ipcMain.handle('lyrics-get', async (_e, q) => {
   return res;
 });
 ipcMain.handle('fx-set', (_e, d) => {
-  fxSettings = cleanFx(Object.assign({}, fxSettings, d, { grass: Object.assign({}, fxSettings.grass, d && d.grass), wave: Object.assign({}, fxSettings.wave, d && d.wave), lyrics: Object.assign({}, fxSettings.lyrics, d && d.lyrics) }));
+  fxSettings = cleanFx(Object.assign({}, fxSettings, d, { grass: Object.assign({}, fxSettings.grass, d && d.grass), wave: Object.assign({}, fxSettings.wave, d && d.wave), lyrics: Object.assign({}, fxSettings.lyrics, d && d.lyrics), xmas: Object.assign({}, fxSettings.xmas, d && d.xmas) }));
   try { fs.writeFileSync(FX_FILE, JSON.stringify(fxSettings, null, 1)); } catch (e) { log('fx save error: ' + e.message); }
   fxApply();
   return fxSettings;
@@ -1045,10 +1078,11 @@ try { screen.on('display-metrics-changed', () => fxApply()); } catch (e) {}
 // ---- Буфер обмена: что скопировали — коротко показываем на острове ----
 // Ничего не пишется на диск: последние 12 записей живут только в памяти, пока работает программа.
 // Пароли из менеджеров паролей помечаются особыми форматами — такие копирования пропускаем.
-let clipLast = null, clipFmts = '', clipImgAt = 0;
+let clipLast = null, clipFmts = '', clipImgAt = 0, clipSkipUntil = 0;
 const clipHist = [];
 function clipTick() {
   if (!win || win.isDestroyed() || !customSettings.clip) return;
+  if (Date.now() < clipSkipUntil) return; // остров сам копирует выделенный текст для перевода — это не «копирование»
   let fm = [];
   try { fm = clipboard.availableFormats(); } catch (e) { return; }
   const fmS = fm.join('|');
@@ -1099,15 +1133,215 @@ ipcMain.handle('clip-clear', () => { clipHist.length = 0; return true; });
 // ---- Наведение на остров без глобального хука мыши ----
 // Раз в 50 мс смотрим, где курсор (GetCursorPos — очень дёшево), и сообщаем окну «над островом / нет».
 let islandRect = null, hoverWas = false;
+
+// ---- «Подглядывание»: остров спрятан (полный экран, браузер, вручную) — упираешь курсор в край экрана
+// напротив острова: у края загорается «язычок» и заполняется, через полсекунды остров выезжает.
+// Увёл мышь — остров уезжает обратно (с открытой панелью ждём дольше). В играх не срабатывает.
+const PEEK_DWELL = 450;   // сколько держать курсор у края
+const PEEK_PAD = 14;      // зона у края чуть шире самого острова, чтобы не целиться в пиксель
+function peekZone(pt) {
+  if (!islandRect || !win || win.isDestroyed()) return false;
+  const b = win.getBounds(), r = islandRect, d = screen.getDisplayMatching(b).bounds, M = PEEK_PAD;
+  const x0 = b.x + r.x - M, x1 = b.x + r.x + r.w + M, y0 = b.y + r.y - M, y1 = b.y + r.y + r.h + M;
+  const pos = customSettings.position;
+  if (pos === 'left') return pt.x <= d.x + 1 && pt.y >= y0 && pt.y <= y1;
+  if (pos === 'right') return pt.x >= d.x + d.width - 2 && pt.y >= y0 && pt.y <= y1;
+  if (pos === 'bottom') return pt.y >= d.y + d.height - 2 && pt.x >= x0 && pt.x <= x1;
+  if (pos === 'custom') return pt.x >= b.x + r.x && pt.x <= b.x + r.x + r.w && pt.y >= b.y + r.y && pt.y <= b.y + r.y + r.h;
+  return pt.y <= d.y + 1 && pt.x >= x0 && pt.x <= x1; // сверху по центру
+}
+function peekNearEdge(pt) { // курсор в полосе ~12px у того края, откуда выезжает остров
+  const d = screen.getDisplayMatching(win.getBounds()).bounds, E = 12, pos = customSettings.position;
+  if (pos === 'left') return pt.x <= d.x + E;
+  if (pos === 'right') return pt.x >= d.x + d.width - 1 - E;
+  if (pos === 'bottom') return pt.y >= d.y + d.height - 1 - E;
+  if (pos === 'custom') return false;
+  return pt.y <= d.y + E;
+}
+function peekWinUp() { // окно прозрачное и не ловит мышь — его можно показать заранее, ради «язычка»
+  clearTimeout(hideTimer); clearTimeout(peekChargeHide);
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setIgnoreMouseEvents(true);
+  if (!win.isVisible()) win.showInactive();
+  win.moveTop();
+}
+function peekCharge(on) {
+  if (on === peekCharging || !win || win.isDestroyed()) return;
+  peekCharging = on;
+  if (on) peekWinUp();
+  win.webContents.send('peek-charge', { on, ms: PEEK_DWELL });
+  if (!on) {
+    clearTimeout(peekChargeHide);
+    peekChargeHide = setTimeout(() => { if (!visible && !peek && !peekCharging && win && !win.isDestroyed()) win.hide(); }, 450);
+  }
+}
+function peekShow() {
+  if (!win || win.isDestroyed()) return;
+  peek = true; visible = true; peekAway = 0; peekCharging = false;
+  peekWinUp();
+  win.webContents.send('vis', { visible: true, hint: '', peek: true });
+  log('peek show');
+}
+function peekEnd() {
+  if (!peek) return;
+  peek = false;
+  const want = override === 'show' ? true : override === 'hide' ? false : !hideReason();
+  if (want) return; // пока подглядывали, причина прятаться исчезла — остров остаётся
+  visible = false;
+  win.webContents.send('vis', { visible: false, hint: '', peek: true });
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { if (!visible && !peek && !peekCharging && win && !win.isDestroyed()) win.hide(); }, 700);
+  log('peek end');
+}
+setInterval(() => {
+  if (!win || win.isDestroyed()) return;
+  if (customSettings.edgePeek === false) { if (peekCharging) peekCharge(false); if (peek) peekEnd(); return; }
+  if (!visible && !peek) {
+    if (isGameFg(fg)) { if (peekCharging) peekCharge(false); return; } // в играх курсор часто упирается в край
+    let pt; try { pt = screen.getCursorScreenPoint(); } catch (e) { return; }
+    // Вкладки браузера тоже у самого верха — поэтому нужна задержка у края, а после того как остров
+    // спрятался, снова он покажется, только когда мышь отойдёт от края и вернётся.
+    if (peekZone(pt)) {
+      if (!peekArmed) return;
+      if (!peekEdgeSince) { peekEdgeSince = Date.now(); peekCharge(true); }
+      else if (Date.now() - peekEdgeSince >= PEEK_DWELL) { peekEdgeSince = 0; peekArmed = false; peekShow(); }
+    } else { if (peekEdgeSince) peekCharge(false); peekEdgeSince = 0; peekArmed = true; }
+    return;
+  }
+  if (peek) {
+    let pt; try { pt = screen.getCursorScreenPoint(); } catch (e) { return; }
+    const b = win.getBounds(), r = islandRect || { x: 0, y: 0, w: b.width, h: b.height }, M = 16;
+    const near = (pt.x >= b.x + r.x - M && pt.x <= b.x + r.x + r.w + M && pt.y >= b.y + r.y - M && pt.y <= b.y + r.y + r.h + M);
+    const grace = r.h > 90 ? 2000 : 800; // открыта большая панель — даём время вернуться в неё
+    if (near || quickOpen) peekAway = 0; // открыта быстрая панель (калькулятор/перевод) — не прячем
+    else if (!peekAway) peekAway = Date.now();
+    else if (Date.now() - peekAway > grace) peekEnd();
+  }
+}, 40);
+
+// ---- Быстрая панель: калькулятор и конвертер валют (Ctrl+Alt+K), перевод выделенного текста (Ctrl+Alt+L) ----
+let quickOpen = false, copiedAt = 0;
+function openQuick(d) {
+  if (!win || win.isDestroyed()) return;
+  quickOpen = true;
+  if (!visible) peekShow(); // остров спрятан (браузер, полный экран) — показываем на время панели
+  else { try { win.moveTop(); } catch (e) {} }
+  win.webContents.send('quick', d);
+  if (d.kind === 'calc') { try { win.focus(); } catch (e) {} } // клавиатура — окну острова, мышь по-прежнему проходит насквозь мимо острова
+}
+ipcMain.on('quick-state', (_e, on) => { quickOpen = !!on; });
+ipcMain.on('quick-copy', (_e, txt) => { try { clipboard.writeText(String(txt || '').slice(0, 5000)); } catch (e) {} });
+ipcMain.on('mic-toggle', () => watchCmd('mic-toggle'));
+async function translateText(txt, to) {
+  if (!isPro()) return { err: 'pro', to: to || '' };
+  const cyr = (txt.match(/[а-яё]/gi) || []).length, lat = (txt.match(/[a-z]/gi) || []).length;
+  to = to || (cyr > lat ? 'en' : 'ru');
+  // Текст уходит в Google Переводчик только по нажатию горячей клавиши — нигде не сохраняется
+  const u = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + to + '&dt=t&q=' + encodeURIComponent(txt);
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+    const r = await net.fetch(u, { signal: ctl.signal }); clearTimeout(tm);
+    const j = await r.json();
+    const out = (j && j[0] || []).map((x) => (x && x[0]) || '').join('');
+    if (!out) return { err: 'net', to };
+    return { text: out, from: String(j[2] || ''), to };
+  } catch (e) { log('translate error: ' + e.message); return { err: 'net', to }; }
+}
+let trBusy = false;
+async function translateSel() {
+  if (!win || win.isDestroyed() || trBusy) return;
+  if (!isPro()) { openQuick({ kind: 'tr', err: 'pro' }); return; } // без Pro ничего не копируем и никуда не отправляем
+  if (!wps) { openQuick({ kind: 'tr', err: 'nobridge' }); return; }
+  trBusy = true;
+  try {
+    let oldTxt = '', oldImg = null;
+    try { oldTxt = clipboard.readText() || ''; } catch (e) {}
+    try { if (!oldTxt && clipboard.availableFormats().some((f) => /^image\//.test(f))) oldImg = clipboard.readImage(); } catch (e) {}
+    clipSkipUntil = Date.now() + 4000;
+    const t0 = Date.now(); copiedAt = 0;
+    watchCmd('copysel'); // watch.ps1 дождётся, пока отпустишь клавиши, и нажмёт Ctrl+C в активном окне
+    openQuick({ kind: 'tr', loading: true });
+    for (let i = 0; i < 50 && copiedAt < t0; i++) await sleep(50);
+    await sleep(160);
+    let txt = '';
+    try { txt = clipboard.readText() || ''; } catch (e) {}
+    const same = txt === oldTxt;
+    // возвращаем буфер обмена как был
+    if (!same) { try { if (oldImg && !oldImg.isEmpty()) clipboard.writeImage(oldImg); else if (oldTxt) clipboard.writeText(oldTxt); else clipboard.clear(); } catch (e) {} }
+    clipSkipUntil = Date.now() + 1500;
+    txt = txt.trim();
+    if (!txt) { win.webContents.send('quick', { kind: 'tr', err: 'nosel' }); return; }
+    if (txt.length > 1500) txt = txt.slice(0, 1500);
+    const r = await translateText(txt);
+    if (win && !win.isDestroyed()) win.webContents.send('quick', { kind: 'tr', src: txt, res: r.text || '', from: r.from || '', to: r.to, err: r.err || '', fromClip: same });
+  } finally { trBusy = false; }
+}
+ipcMain.handle('translate', async (_e, txt, to) => translateText(String(txt || '').slice(0, 1500), /^[a-z]{2}$/.test(to || '') ? to : ''));
+// Курсы валют для конвертера: open.er-api.com (без ключа), обновляем раз в 6 часов
+const RATES_FILE = dataPath('rates.json');
+let fxRates = null;
+ipcMain.handle('fx-rates', async () => {
+  if (!isPro()) return { pro: true };
+  if (!fxRates) { try { fxRates = JSON.parse(fs.readFileSync(RATES_FILE, 'utf8')); } catch (e) {} }
+  if (fxRates && fxRates.r && Date.now() - fxRates.at < 6 * 3600e3) return fxRates;
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+    const r = await net.fetch('https://open.er-api.com/v6/latest/USD', { signal: ctl.signal }); clearTimeout(tm);
+    const j = await r.json();
+    if (j && j.rates && j.rates.RUB) { fxRates = { at: Date.now(), r: j.rates }; try { fs.writeFileSync(RATES_FILE, JSON.stringify(fxRates)); } catch (e) {} }
+  } catch (e) { log('rates error: ' + e.message); }
+  return fxRates;
+});
+
+// ---- Полка для файлов: перетащил файл на остров — он лежит там, пока не заберёшь (хранится ссылка на файл, не копия) ----
+const SHELF_FILE = dataPath('shelf.json');
+let shelf = (() => { try { const a = JSON.parse(fs.readFileSync(SHELF_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && typeof x.p === 'string') : []; } catch (e) { return []; } })();
+const shelfIcons = {};
+const SHELF_FALLBACK_ICON = nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABwElEQVR42u2avW7VQBCFv+PrICUSSgp+JN4BhZ6CFDQ8BY9BFSHR8wi01FQo4VJS3AYpVZ4gVaQ0kZBCsH1o1ugKRbm21td2MUfaymPPfDNez3ptCE0rdTW0XQBFhq9GUhMp71sB24WkxvYr4AhoelaitT+VtLK9ADxUNcoONkUK4g3wLsPXDbCSVK8nZgyAVr+AKo0+57X2v1Pgr4EbST9sl5KqHICip22ZMRbpOs+Ar7afS6psl2MBDKVr4CHw3faLXIgpAErAwBPgm+3DHIhiwqffLfAYWOZUYioA0pyocyGmAHAKvE6V+AM8Ak7WJnYxRwDZFrCTsv8g+d9Jx58CK9svU+Mshu4DubqVZNtXwM87OnqdoI5tvwUubUuS5wJwYHtX0hJYbli+bAx8TIAydeNj4ML253TbVPfMEduu2mXHHCrQ+vkIfOi49HgPfNq03ChHfgIdpNFF+3ObxP9uj44VqOYIoA7vIO2bn+beiQdRAARAAARAAARAAARAAARAAARAAAQA2//E1KSdgnrLMdVr/gYF2Fv7XDRGUneHAmj3cc6ALylDiy1XYAGc/+ef+NWgj/0AarruUIem1F8m4bLHdQrtJgAAAABJRU5ErkJggg==');
+function shelfSave() { try { fs.writeFileSync(SHELF_FILE, JSON.stringify(shelf)); } catch (e) {} }
+async function shelfIcon(p) { if (shelfIcons[p]) return; try { shelfIcons[p] = await app.getFileIcon(p, { size: 'normal' }); } catch (e) {} }
+function shelfList() {
+  return shelf.map((x) => {
+    const im = shelfIcons[x.p];
+    return { p: x.p, n: x.n, b: x.b || 0, dir: !!x.dir, ok: fs.existsSync(x.p), ic: im && !im.isEmpty() ? im.toDataURL() : '' };
+  });
+}
+ipcMain.handle('shelf-get', async () => { await Promise.all(shelf.map((x) => shelfIcon(x.p))); return shelfList(); });
+ipcMain.handle('shelf-add', async (_e, paths) => {
+  (Array.isArray(paths) ? paths : []).slice(0, 20).forEach((p) => {
+    p = String(p || '');
+    if (!p || !path.isAbsolute(p) || shelf.some((x) => x.p === p)) return;
+    try { const st = fs.statSync(p); shelf.unshift({ p, n: path.basename(p), b: st.isDirectory() ? 0 : st.size, dir: st.isDirectory(), at: Date.now() }); } catch (e) {}
+  });
+  shelf = shelf.slice(0, 16); shelfSave();
+  await Promise.all(shelf.map((x) => shelfIcon(x.p)));
+  return shelfList();
+});
+ipcMain.handle('shelf-remove', (_e, p) => { shelf = shelf.filter((x) => x.p !== p); shelfSave(); return shelfList(); });
+ipcMain.handle('shelf-clear', () => { shelf = []; shelfSave(); return []; });
+ipcMain.on('shelf-drag', (e, p) => {
+  if (!shelf.some((x) => x.p === p) || !fs.existsSync(p)) return;
+  const im = shelfIcons[p] && !shelfIcons[p].isEmpty() ? shelfIcons[p] : SHELF_FALLBACK_ICON;
+  try { e.sender.startDrag({ file: p, icon: im }); } catch (err) { log('shelf drag error: ' + err.message); }
+});
+ipcMain.on('shelf-open', (_e, p) => { if (shelf.some((x) => x.p === p)) shell.openPath(p).catch(() => {}); });
+ipcMain.on('shelf-show', (_e, p) => { if (shelf.some((x) => x.p === p)) { try { shell.showItemInFolder(p); } catch (e) {} } });
+
 setInterval(() => {
   if (!win || win.isDestroyed() || !visible || !islandRect) { hoverWas = false; return; }
   let inside = false;
   try {
     const pt = screen.getCursorScreenPoint(), b = win.getBounds(), r = islandRect;
     inside = pt.x >= b.x + r.x - 2 && pt.x <= b.x + r.x + r.w + 2 && pt.y >= b.y + r.y - 2 && pt.y <= b.y + r.y + r.h + 2;
+    // Остров выехал «подглядыванием»: курсор ещё прижат к краю экрана — это не наведение, остров не раскрываем.
+    // Раскроется, только если сознательно завести мышь на него, отойдя от края.
+    if (inside && peek && peekNearEdge(pt)) inside = false;
   } catch (e) { return; }
-  if (inside !== hoverWas) { hoverWas = inside; win.webContents.send('hover-pt', inside); }
+  // «мышь ушла» повторяем раз в секунду: если окно пропустило сообщение, остров всё равно свернётся
+  hoverTick = (hoverTick + 1) % 20;
+  if (inside !== hoverWas || (!inside && hoverTick === 0)) { hoverWas = inside; win.webContents.send('hover-pt', inside); }
 }, 50);
+let hoverTick = 0;
 
 // На панели задач: панель Windows сама «всегда сверху», и после клика по ней встаёт над островом.
 // Поэтому в режиме «Снизу» сразу после смены активного окна и дальше раз в ~0.7 сек поднимаем остров обратно.
@@ -1202,8 +1436,46 @@ function fixLegacyAutostart() {
   } catch (e) { log('autostart fix error: ' + e.message); }
 }
 function autoSet(on) {
-  try { app.setLoginItemSettings({ openAtLogin: !!on, path: process.execPath, args: autoArgs() }); }
+  // enabled — снимает и галочку «Отключено» в Диспетчере задач → Автозагрузка (иначе запись есть, но Windows её не запускает)
+  try { app.setLoginItemSettings({ openAtLogin: !!on, enabled: !!on, path: process.execPath, args: autoArgs() }); }
   catch (e) { log('autostart error: ' + e.message); }
+}
+// Версия из Microsoft Store: запись в реестр «Run» у приложений из Store не работает — Windows запускает их
+// только через «задачу автозагрузки» пакета (StartupTask, TaskId SlackStartup — его добавляет electron-builder).
+// Управляем ею через WinRT из PowerShell: дочерний процесс приложения из Store работает от имени того же пакета.
+const IS_STORE = !!process.windowsStore;
+const STORE_TASK_PS = `
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$at = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
+function Await($op, [Type]$t) { $task = $at.MakeGenericMethod($t).Invoke($null, @($op)); $task.Wait(-1) | Out-Null; $task.Result }
+$null = [Windows.ApplicationModel.StartupTask, Windows.ApplicationModel, ContentType = WindowsRuntime]
+$t = Await ([Windows.ApplicationModel.StartupTask]::GetAsync('SlackStartup')) ([Windows.ApplicationModel.StartupTask])
+if ($env:ISL_AUTO -eq 'on') { $null = Await ($t.RequestEnableAsync()) ([Windows.ApplicationModel.StartupTaskState]) }
+elseif ($env:ISL_AUTO -eq 'off') { $t.Disable() }
+Write-Output ([string]$t.State)
+`;
+function storeTask(mode) {
+  return new Promise((res) => {
+    try {
+      execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', STORE_TASK_PS],
+        { windowsHide: true, timeout: 15000, env: Object.assign({}, process.env, { ISL_AUTO: mode || 'get' }) },
+        (err, out) => { const st = String(out || '').trim().split(/\r?\n/).pop(); if (err && !st) log('store autostart error: ' + (err.message || err)); res(st || ''); });
+    } catch (e) { res(''); }
+  });
+}
+// true / false; если Windows не даёт включить из приложения (выключено в настройках или политикой) — открываем «Параметры → Автозагрузка»
+async function autoGetAny() {
+  if (!IS_STORE) return autoGet();
+  const st = await storeTask('get');
+  return /^Enabled/.test(st);
+}
+async function autoSetAny(on) {
+  if (!IS_STORE) { autoSet(on); return autoGet(); }
+  const st = await storeTask(on ? 'on' : 'off');
+  log('store autostart: ' + (on ? 'on' : 'off') + ' -> ' + (st || '?'));
+  if (on && !/^Enabled/.test(st)) { try { shell.openExternal('ms-settings:startupapps'); } catch (e) {} }
+  return /^Enabled/.test(st);
 }
 function greetingText() {
   if (customSettings.greeting) return customSettings.greeting;
@@ -1227,14 +1499,14 @@ function toggleIsland() {
 }
 function trayMenu() {
   return Menu.buildFromTemplate([
-    { label: visible ? L('trayHide') : L('trayShow'), accelerator: 'Ctrl+Alt+H', click: toggleIsland },
+    { label: visible ? L('trayHide') : L('trayShow'), accelerator: binds.hide || undefined, click: toggleIsland },
     { label: L('trayAutoHide'), type: 'checkbox', checked: autoHide, click: (it) => setAutoHide(it.checked) },
-    { label: L('trayDnd'), accelerator: 'Ctrl+Alt+F', click: () => { if (!visible) { override = 'show'; applyVisibility(true); } win && win.webContents.send('focus'); } },
-    { label: L('trayShot'), accelerator: 'Ctrl+Alt+X', click: () => openScreenshotTool() },
+    { label: L('trayDnd'), accelerator: binds.focus || undefined, click: () => { if (!visible) { override = 'show'; applyVisibility(true); } win && win.webContents.send('focus'); } },
+    { label: L('trayShot'), accelerator: binds.shot || undefined, click: () => openScreenshotTool() },
     { type: 'separator' },
     { label: L('trayAutostart'), type: 'checkbox', checked: autoGet(), click: (it) => autoSet(it.checked) },
     { type: 'separator' },
-    { label: L('trayQuit'), accelerator: 'Ctrl+Alt+Q', click: () => app.quit() }
+    { label: L('trayQuit'), accelerator: binds.quit || undefined, click: () => app.quit() }
   ]);
 }
 function createTray() {
@@ -1272,9 +1544,12 @@ async function licVerify(force) {
 }
 
 let sysPrev = null;
+// Погода, перевод и курсы валют — только в Pro: без Pro программа эти запросы в интернет не делает вовсе
+function isPro() { try { return !!(LIC.status() || {}).pro; } catch (e) { return false; } }
 // ---- Погода (Open-Meteo, местоположение по IP) ----
 let wxCache = null, wxAt = 0, wxLoc = null;
 async function getWeather() {
+  if (!isPro()) return { ok: false, pro: true };
   if (wxCache && Date.now() - wxAt < 10 * 60 * 1000) return wxCache;
   try {
     if (!wxLoc) {
@@ -1283,10 +1558,10 @@ async function getWeather() {
       if (!j || j.success === false) throw new Error('geo failed');
       wxLoc = { lat: j.latitude, lon: j.longitude, city: j.city || '' };
     }
-    const r2 = await net.fetch('https://api.open-meteo.com/v1/forecast?latitude=' + wxLoc.lat + '&longitude=' + wxLoc.lon + '&current=temperature_2m,weather_code,is_day&timezone=auto');
+    const r2 = await net.fetch('https://api.open-meteo.com/v1/forecast?latitude=' + wxLoc.lat + '&longitude=' + wxLoc.lon + '&current=temperature_2m,weather_code,is_day,wind_speed_10m&timezone=auto');
     const j2 = await r2.json();
     const c = j2.current;
-    wxCache = { ok: true, temp: c.temperature_2m, code: c.weather_code, isDay: c.is_day === 1, city: wxLoc.city };
+    wxCache = { ok: true, temp: c.temperature_2m, code: c.weather_code, isDay: c.is_day === 1, wind: Number(c.wind_speed_10m) || 0, city: wxLoc.city };
     wxAt = Date.now();
     return wxCache;
   } catch (e) {
@@ -1416,6 +1691,7 @@ function startMedia() {
           log('track [' + data.key + '] status=' + data.status + ' dur=' + data.dur + ' shuffle=' + data.shuffle + ' repeat=' + data.repeat);
         }
         if (data.kind === 'fg') { handleFg(data); continue; }
+        if (data.kind === 'keys') { if (win && !win.isDestroyed()) win.webContents.send('keys', data); continue; }
         if (data.kind === 'info') {
           const mp = !!(data.ok && data.status === 'Playing');
           if (mp !== mediaPlaying) {
@@ -1462,6 +1738,31 @@ function startNotif() {
   } catch (e) { log('notif start error: ' + e.message); nps = null; }
 }
 function stopNotif() { if (nps) { try { nps.kill(); } catch (e) {} nps = null; } }
+
+// Живые события: громкость, яркость, наушники/колонки, флешки, скорость сети (watch.ps1).
+let wps = null;
+function startWatch() {
+  if (process.platform !== 'win32' || wps) return;
+  try { fs.unlinkSync(WATCH_CMD); } catch (e) {}
+  try {
+    wps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', resPath('watch.ps1'), '-ParentPid', String(process.pid), '-CmdFile', WATCH_CMD], { windowsHide: true });
+    let buf = '';
+    wps.stdout.setEncoding('utf8');
+    wps.stdout.on('data', (chunk) => {
+      buf += chunk;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line || line[0] !== '{') continue;
+        try { const d = JSON.parse(line); if (d.kind !== 'net' && d.kind !== 'vol' && d.kind !== 'dl' && d.kind !== 'steam') log('watch: ' + line.slice(0, 160)); if (d.kind === 'copied') { copiedAt = Date.now(); continue; } if (win && !win.isDestroyed()) win.webContents.send('ev', d); } catch (e) {}
+      }
+    });
+    wps.stderr.setEncoding('utf8');
+    wps.stderr.on('data', (c) => log('watch stderr: ' + String(c).slice(0, 300)));
+    wps.on('exit', (code) => { log('watch exited, code ' + code); wps = null; });
+  } catch (e) { log('watch start error: ' + e.message); wps = null; }
+}
+function stopWatch() { if (wps) { try { wps.kill(); } catch (e) {} wps = null; } }
 function setNotif(on) {
   notifOn = !!on;
   let st = {};
@@ -1475,7 +1776,7 @@ function setNotif(on) {
 // могли остаться висеть в памяти. Закрываем только наши скрипты и только не от текущего процесса.
 function killOrphanBridges() {
   if (process.platform !== 'win32') return;
-  const cmd = "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -match 'media\\.ps1|notif\\.ps1|gamestats\\.ps1' -and $_.ParentProcessId -ne " + process.pid + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }";
+  const cmd = "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -match 'media\\.ps1|notif\\.ps1|gamestats\\.ps1|watch\\.ps1' -and $_.ParentProcessId -ne " + process.pid + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }";
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', cmd], { windowsHide: true, timeout: 15000 }, (err, out) => {
     const n = String(out || '').trim().split(/\s+/).filter(Boolean).length;
     if (n) log('killed orphan bridges: ' + n);
@@ -1497,6 +1798,8 @@ function stopMedia() {
 }
 
 app.whenReady().then(async () => {
+  // Убираем стандартное меню Electron: иначе Ctrl+Shift+I в окне острова открывает консоль разработчика.
+  try { Menu.setApplicationMenu(null); } catch (e) {}
   if (!gotLock) return;
   log('=== Island for Windows started, version ' + app.getVersion() + ' ===');
   // Первый запуск (ключа lang ещё нет в settings.json): спрашиваем язык интерфейса —
@@ -1538,12 +1841,13 @@ app.whenReady().then(async () => {
   } catch (e) { log('powerMonitor error: ' + e.message); }
   createTray();
   startMedia();
+  startWatch();
   setTimeout(startNotif, 2500);
   setTimeout(licVerify, 8000);
   setInterval(licVerify, 24 * 3600 * 1000); // раз в сутки, пока Pro включён
   // При первом запуске включаем автозапуск вместе с Windows (потом его можно выключить во вкладке «Дизайн»).
   if (process.platform === 'win32' && !fs.existsSync(AUTO_FLAG)) {
-    autoSet(true);
+    if (IS_STORE) storeTask('on'); else autoSet(true);
     try { fs.writeFileSync(AUTO_FLAG, '{"init":true}'); } catch (e) {}
   }
 
@@ -1645,15 +1949,17 @@ app.whenReady().then(async () => {
     return true;
   });
   // «Перейти к треку»: разворачиваем окно приложения-источника или запускаем его.
-  ipcMain.handle('media-focus', async (_e, appId) => {
+  ipcMain.handle('media-focus', async (_e, appId, title) => {
     appId = String(appId || '');
+    // ищем окно, в заголовке которого название трека (вкладка YouTube/VK в браузере), иначе — главное окно приложения
+    const tq = String(title || '').replace(/["'$`\r\n]/g, '').trim().slice(0, 60);
     if (!appId) return false;
     if (appId.indexOf('!') >= 0) {
       try { spawn('explorer.exe', ['shell:AppsFolder\\' + appId], { detached: true, stdio: 'ignore' }).unref(); return true; } catch (e) { return false; }
     }
     const base = path.basename(appId).replace(/\.exe$/i, '').replace(/["'$`]/g, '');
     if (!base) return false;
-    const script = 'Add-Type @"\nusing System;\nusing System.Runtime.InteropServices;\npublic class DIWin{[DllImport(\"user32.dll\")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport(\"user32.dll\")]public static extern bool ShowWindow(IntPtr h,int n);}\n"@\n$p = Get-Process -Name "' + base + '" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1\nif ($p) { [DIWin]::ShowWindow($p.MainWindowHandle, 9) | Out-Null; [DIWin]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; "ok" } else { "none" }';
+    const script = 'Add-Type @"\nusing System;\nusing System.Runtime.InteropServices;\npublic class DIWin{[DllImport(\"user32.dll\")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport(\"user32.dll\")]public static extern bool ShowWindow(IntPtr h,int n);[DllImport(\"user32.dll\")]public static extern bool IsIconic(IntPtr h);[DllImport(\"user32.dll\")]public static extern void keybd_event(byte k,byte s,int f,int e);}\n"@\n$all = Get-Process -Name "' + base + '" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }\n$p = $null\n' + (tq ? '$p = $all | Where-Object { $_.MainWindowTitle -like "*' + tq.replace(/[\[\]*?]/g, '?') + '*" } | Select-Object -First 1\n' : '') + 'if (-not $p) { $p = $all | Select-Object -First 1 }\nif ($p) { if ([DIWin]::IsIconic($p.MainWindowHandle)) { [DIWin]::ShowWindow($p.MainWindowHandle, 9) | Out-Null }; [DIWin]::keybd_event(0x12,0,0,0); [DIWin]::keybd_event(0x12,0,2,0); [DIWin]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; "ok" } else { "none" }';
     return new Promise((resolve) => {
       execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, timeout: 8000 }, (err, stdout) => {
         const ok = String(stdout || '').indexOf('ok') >= 0;
@@ -1777,8 +2083,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('game-get', () => gameSettings());
   ipcMain.handle('game-set', (_e, patch) => setGame(patch));
   ipcMain.handle('autohide-set', (_e, on) => { setAutoHide(on); return autoHide; });
-  ipcMain.handle('autostart-get', () => autoGet());
-  ipcMain.handle('autostart-set', (_e, on) => { autoSet(on); return autoGet(); });
+  ipcMain.handle('autostart-get', () => autoGetAny());
+  ipcMain.handle('autostart-set', (_e, on) => autoSetAny(on));
   // Язык интерфейса: синхронное чтение (нужно до первой отрисовки, чтобы не мигало русским),
   // и смена языка «на лету» из вкладки «Дизайн» без перезапуска.
   ipcMain.on('lang-get-sync', (e) => { e.returnValue = LANG; });
@@ -1819,22 +2125,62 @@ app.whenReady().then(async () => {
   ipcMain.on('hide', () => { override = 'hide'; applyVisibility(true); });
   ipcMain.on('quit', () => app.quit());
 
-  globalShortcut.register('Control+Alt+I', () => {
-    if (!visible) { override = 'show'; applyVisibility(true); return; }
-    if (win) win.webContents.send('toggle');
-  });
-  globalShortcut.register('Control+Alt+H', () => { override = visible ? 'hide' : 'show'; applyVisibility(true); });
-  globalShortcut.register('Control+Alt+S', () => { override = 'show'; applyVisibility(true); });
-  globalShortcut.register('Control+Alt+F', () => {
-    if (!visible) { override = 'show'; applyVisibility(true); }
-    win && win.webContents.send('focus');
-  });
-  globalShortcut.register('Control+Alt+T', () => win && win.webContents.send('timer'));
-  globalShortcut.register('Control+Alt+Q', () => app.quit());
-  try { globalShortcut.register('Control+Alt+X', () => openScreenshotTool()); } catch (e) {} // скриншот области
-  // Диагностика: открыть консоль разработчика острова (посмотреть ошибки в консоли при багах).
-  globalShortcut.register('Control+Alt+D', () => { if (win && !win.isDestroyed()) win.webContents.toggleDevTools(); });
+  registerBinds();
+  ipcMain.handle('binds-get', () => ({ binds: binds, def: BIND_DEF, failed: bindsFailed }));
+  ipcMain.handle('binds-set', (_e, b) => { binds = cleanBinds(b); bindsPaused = false; saveSetting('binds', binds); registerBinds(); return { binds: binds, def: BIND_DEF, failed: bindsFailed }; });
+  // пока человек нажимает новое сочетание в настройках — глобальные клавиши выключены, иначе их перехватит старое действие
+  ipcMain.on('binds-pause', (_e, on) => { if (on) { globalShortcut.unregisterAll(); bindsPaused = true; } else if (bindsPaused) { bindsPaused = false; registerBinds(); } });
 });
+
+// ---- Горячие клавиши: свои сочетания для каждого действия (пустая строка — выключено) ----
+const BIND_DEF = { toggle: 'Control+Alt+I', hide: 'Control+Alt+H', show: 'Control+Alt+S', focus: 'Control+Alt+F', timer: 'Control+Alt+T', shot: 'Control+Alt+X', quit: 'Control+Alt+Q', play: '', next: '', prev: '', source: '', mic: 'Control+Alt+M', calc: 'Control+Alt+K', tr: 'Control+Alt+L' };
+const BIND_KEY_RE = /^((Control|Alt|Shift|Super)\+){0,3}([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Space|Tab|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|Plus|-|=|,|\.|\/|;|'|\[|\]|\\|`|num[0-9]|numadd|numsub|nummult|numdiv|numdec|MediaPlayPause|MediaNextTrack|MediaPreviousTrack|MediaStop|VolumeUp|VolumeDown|VolumeMute|PrintScreen)$/;
+function cleanBinds(b) {
+  b = b || {}; const out = {}, used = {};
+  Object.keys(BIND_DEF).forEach((k) => {
+    let v = b[k] === undefined ? BIND_DEF[k] : String(b[k] || '');
+    if (v && (!BIND_KEY_RE.test(v) || used[v.toLowerCase()])) v = b[k] === undefined ? '' : '';
+    if (v) used[v.toLowerCase()] = 1;
+    out[k] = v;
+  });
+  return out;
+}
+let binds = cleanBinds((() => { try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')).binds; } catch (e) { return null; } })());
+let bindsFailed = [], bindsPaused = false;
+function bindAction(k) {
+  const showIt = () => { if (!visible) { override = 'show'; applyVisibility(true); return true; } return false; };
+  const media = (c) => { try { fs.writeFileSync(CMD_FILE, c); } catch (e) {} };
+  return {
+    toggle: () => { if (showIt()) return; if (win) win.webContents.send('toggle'); },
+    hide: () => { override = visible ? 'hide' : 'show'; applyVisibility(true); },
+    show: () => { override = 'show'; applyVisibility(true); },
+    focus: () => { showIt(); win && win.webContents.send('focus'); },
+    timer: () => win && win.webContents.send('timer'),
+    shot: () => openScreenshotTool(),
+    quit: () => app.quit(),
+    play: () => media('toggle'), next: () => media('next'), prev: () => media('prev'),
+    source: () => win && !win.isDestroyed() && win.webContents.send('hotkey', 'source'),
+    mic: () => watchCmd('mic-toggle'),
+    calc: () => openQuick({ kind: 'calc' }),
+    tr: () => translateSel()
+  }[k];
+}
+function registerBinds() {
+  try { globalShortcut.unregisterAll(); } catch (e) {}
+  bindsFailed = [];
+  Object.keys(binds).forEach((k) => {
+    const acc = binds[k], fn = bindAction(k);
+    if (!acc || !fn) return;
+    let ok = false;
+    try { ok = globalShortcut.register(acc, fn); } catch (e) { ok = false; }
+    if (!ok) { bindsFailed.push(k); log('hotkey busy: ' + k + ' ' + acc); }
+  });
+  // Диагностика: консоль разработчика острова — только редкое сочетание Ctrl+Shift+Alt+F12.
+  // (Раньше было Ctrl+Alt+D, но Ctrl+Alt — это AltGr на многих раскладках, и консоль случайно открывалась прямо в острове.)
+  const devTog = () => { if (win && !win.isDestroyed()) win.webContents.toggleDevTools(); };
+  try { globalShortcut.register('Control+Shift+Alt+F12', devTog); } catch (e) {}
+  try { if (tray) tray.setContextMenu(trayMenu()); } catch (e) {}
+}
 
 // ---- LORE: список артистов (кэш на диске, обновление раз в 6 часов) ----
 const LORE_BASE = 'https://lore.edakorol051.chatgpt.site';
@@ -1936,5 +2282,5 @@ app.on('before-quit', () => { usageSave(); statsSave(); log('before-quit'); });
 app.on('second-instance', () => log('second-instance -> quit'));
 app.on('render-process-gone', (_e, _wc, d) => log('render-process-gone: ' + (d && d.reason)));
 app.on('child-process-gone', (_e, d) => log('child-process-gone: ' + (d && d.type) + ' ' + (d && d.reason)));
-app.on('will-quit', () => { mixKill(); try { if (tray) tray.destroy(); } catch (e) {} globalShortcut.unregisterAll(); stopMedia(); stopNotif(); if (focus) { clearInterval(focus.timer); focus = null; } dndOff(); });
+app.on('will-quit', () => { mixKill(); try { if (tray) tray.destroy(); } catch (e) {} globalShortcut.unregisterAll(); stopMedia(); stopNotif(); stopWatch(); if (focus) { clearInterval(focus.timer); focus = null; } dndOff(); });
 app.on('window-all-closed', () => { log('window-all-closed'); if (gotLock) app.quit(); });
